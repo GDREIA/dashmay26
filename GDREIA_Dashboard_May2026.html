@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Greater Dayton REIA Executive Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            accent: { 50:'#eff6ff', 100:'#dbeafe', 200:'#bfdbfe', 300:'#93c5fd', 400:'#60a5fa', 500:'#3b82f6', 600:'#2563eb', 700:'#1d4ed8', 800:'#1e40af', 900:'#1e3a5f' },
+            warm: { 50:'#faf8f5', 100:'#f5f0eb', 200:'#ebe3d9', 300:'#d4c4b0', 400:'#b8a08a', 500:'#9c8370', 600:'#7a6555', 700:'#5c4c40', 800:'#3d3229', 900:'#1f1915' },
+            success: { 50:'#f0fdf4', 500:'#22c55e', 600:'#16a34a' },
+            danger: { 50:'#fef2f2', 500:'#ef4444', 600:'#dc2626' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { font-feature-settings: "tnum"; }
+    body { font-family: 'Inter', sans-serif; }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+    .kpi-card { transition: box-shadow 0.2s, transform 0.2s; }
+    .kpi-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); transform: translateY(-2px); }
+    .kpi-card.no-hover:hover { box-shadow: 0 1px 2px rgba(0,0,0,0.04); transform: none; }
+    .chart-card { background: #fff; border-radius: 1rem; border: 1px solid #ebe3d9; padding: 1.25rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04); position: relative; }
+    .info-card { background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 0.5rem; padding: 1rem; display: flex; gap: 0.75rem; align-items: flex-start; }
+    .progress-bar-bg { background: #ebe3d9; border-radius: 9999px; height: 8px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; border-radius: 9999px; transition: width 0.5s; }
+    .heatmap-dot { width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex-shrink: 0; }
+    .heatmap-dot.attended { background: #22c55e; }
+    .heatmap-dot.absent { background: #ef4444; }
+    .heatmap-dot.na { background: #e5e7eb; }
+    .board-table tr:hover td { background: #faf8f5; }
+    .pct-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+    .pct-green { background: #f0fdf4; color: #16a34a; }
+    .pct-yellow { background: #fefce8; color: #a16207; }
+    .pct-red { background: #fef2f2; color: #dc2626; }
+    .pct-gray { background: #f3f4f6; color: #6b7280; }
+    .info-btn { width: 22px; height: 22px; border-radius: 50%; background: #f5f0eb; color: #9c8370; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: none; transition: background 0.15s, color 0.15s; flex-shrink: 0; font-weight: 600; line-height: 1; }
+    .info-btn:hover { background: #ebe3d9; color: #5c4c40; }
+    .info-tooltip { position: absolute; top: 40px; right: 12px; max-width: 320px; background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,0.15); border-radius: 0.75rem; padding: 1rem; border: 1px solid #ebe3d9; z-index: 50; font-size: 0.8125rem; color: #3d3229; line-height: 1.5; display: none; }
+    .info-tooltip.open { display: block; }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; gap: 0.5rem; }
+    .chart-header h3 { margin: 0; }
+    .seasonal-pill { padding: 4px 12px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+    .seasonal-pill.active { background: #2563eb; color: #fff; }
+    .seasonal-pill.inactive { background: #f5f0eb; color: #7a6555; }
+    .seasonal-cell { width: 100%; text-align: center; padding: 8px 4px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; transition: background 0.2s; }
+
+    @media print {
+      @page { size: A4 landscape; margin: 12mm 10mm 12mm 10mm; }
+      @page :first { margin-top: 8mm; }
+      #print-btn, #report-btn, #print-modal, #report-modal, #mobile-menu, #mobile-menu-btn, #desktop-tabs, #mobile-tabs, #time-period, #custom-range-container, .info-btn, .info-tooltip, footer, header { display: none !important; }
+      body { background: #fff !important; font-size: 10pt; color: #1f1915; }
+      body[data-print-scope="all"] .tab-section { display: block !important; }
+      body::before { content: "Greater Dayton REIA — Executive Dashboard"; display: block; font-size: 13pt; font-weight: 700; color: #1e3a5f; border-bottom: 2px solid #2563eb; padding-bottom: 4pt; margin-bottom: 12pt; }
+      body[data-print-scope="all"] .tab-section::before { display: block; font-size: 11pt; font-weight: 700; color: #2563eb; margin: 16pt 0 8pt 0; padding-top: 8pt; border-top: 1px solid #bfdbfe; }
+      body[data-print-scope="all"] #tab-overview::before { content: "OVERVIEW"; }
+      body[data-print-scope="all"] #tab-membership::before { content: "MEMBERSHIP"; }
+      body[data-print-scope="all"] #tab-revenue::before { content: "REVENUE"; }
+      body[data-print-scope="all"] #tab-events::before { content: "EVENTS"; }
+      body[data-print-scope="all"] #tab-activity::before { content: "ACTIVITY"; }
+      body[data-print-scope="all"] #tab-board::before { content: "BOARD ATTENDANCE"; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+      .chart-card { box-shadow: none !important; border: 1px solid #d4c4b0 !important; break-inside: avoid; page-break-inside: avoid; margin-bottom: 12pt; padding: 10pt !important; }
+      .kpi-card { box-shadow: none !important; border: 1px solid #d4c4b0 !important; break-inside: avoid; }
+      .info-card { break-inside: avoid; }
+      .grid { display: grid !important; }
+      #kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8pt !important; }
+      #budget-progress, #overview-budget-progress { grid-template-columns: repeat(4, 1fr) !important; gap: 8pt !important; }
+      .grid.grid-cols-2, .grid.md\:grid-cols-2 { grid-template-columns: repeat(2, 1fr) !important; gap: 10pt !important; }
+      .grid.grid-cols-3, .grid.md\:grid-cols-3, .grid.lg\:grid-cols-3 { grid-template-columns: repeat(2, 1fr) !important; gap: 10pt !important; }
+      .h-64, .md\:h-80 { height: 180pt !important; }
+      .h-56, .md\:h-64 { height: 150pt !important; }
+      .h-48, .md\:h-56 { height: 130pt !important; }
+      body[data-print-scope="all"] .tab-section + .tab-section { page-break-before: always; break-before: page; }
+      #kpi-grid { page-break-after: avoid; }
+      #seasonal-heatmap-section { break-inside: avoid; }
+      .board-table { break-inside: avoid; }
+      .board-table tr { break-inside: avoid; }
+      h2, h3 { font-size: 11pt !important; margin-bottom: 4pt !important; }
+      p, span, td, th { font-size: 9pt !important; }
+      .text-3xl, .text-2xl { font-size: 16pt !important; }
+      .text-xl { font-size: 13pt !important; }
+      table { width: 100%; border-collapse: collapse; font-size: 8pt !important; }
+      th { background: #eff6ff !important; color: #1e3a5f !important; font-weight: 700; padding: 4pt 6pt !important; border: 1px solid #bfdbfe; }
+      td { padding: 3pt 6pt !important; border: 1px solid #ebe3d9; }
+      tr:nth-child(even) td { background: #faf8f5 !important; }
+      .progress-bar-bg { background: #ebe3d9 !important; }
+      .heatmap-dot.attended { background: #22c55e !important; }
+      .heatmap-dot.absent { background: #ef4444 !important; }
+      .heatmap-dot.na { background: #e5e7eb !important; }
+      .pct-green { background: #f0fdf4 !important; color: #16a34a !important; }
+      .pct-yellow { background: #fefce8 !important; color: #a16207 !important; }
+      .pct-red { background: #fef2f2 !important; color: #dc2626 !important; }
+      * { overflow: visible !important; }
+      body::after { content: "Greater Dayton REIA — Confidential — Printed " attr(data-print-date); display: block; font-size: 8pt; color: #9c8370; text-align: center; border-top: 1px solid #ebe3d9; padding-top: 6pt; margin-top: 16pt; }
+    }
+  </style>
+</head>
+<body data-id="0" class="bg-warm-50 min-h-screen">
+  <app-icon data-id="1" hidden data-icon="bar-chart-3" data-palette="Blue"></app-icon>
+
+  <header data-id="2" class="bg-white border-b border-warm-200 sticky top-0 z-40">
+    <div data-id="3" class="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+      <div data-id="4" class="flex items-center gap-3">
+        <div data-id="5" class="w-9 h-9 rounded-xl bg-accent-600 flex items-center justify-center text-white">
+          <i data-id="6" data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        </div>
+        <div data-id="7">
+          <h1 data-id="8" class="text-base md:text-lg font-bold text-warm-900 leading-tight">Greater Dayton REIA</h1>
+          <p data-id="9" class="text-xs text-warm-500 hidden sm:block">Executive Dashboard</p>
+        </div>
+      </div>
+      <div data-id="10" class="flex items-center gap-3">
+        <div data-id="11" class="flex items-center gap-2 flex-wrap">
+          <select data-id="12" id="time-period" class="text-sm border border-warm-200 rounded-lg px-3 py-2 bg-white text-warm-800 focus:outline-none focus:ring-2 focus:ring-accent-500 cursor-pointer">
+            <option data-id="13" value="all">All Time</option>
+            <option data-id="14" value="current">Current Month Only</option>
+            <option data-id="15" value="3m">Last 3 Months</option>
+            <option data-id="16" value="6m">Last 6 Months</option>
+            <option data-id="17" value="12m">Last 12 Months</option>
+            <option data-id="18" value="2024">Year: 2024</option>
+            <option data-id="19" value="2025">Year: 2025</option>
+            <option data-id="20" value="2026ytd">Year: 2026 YTD</option>
+            <option data-id="21" value="custom">Custom Range...</option>
+          </select>
+        </div>
+        <button data-id="22" id="report-btn" class="flex items-center gap-2 px-4 py-2 bg-white border border-warm-200 text-warm-700 text-sm font-medium rounded-xl hover:bg-warm-50 transition-colors cursor-pointer">
+          <i data-id="23" data-lucide="layout-template" class="w-4 h-4"></i>
+          <span data-id="24" class="hidden sm:inline">Custom Report</span>
+        </button>
+        <button data-id="25" id="print-btn" class="flex items-center gap-2 px-4 py-2 bg-accent-600 text-white text-sm font-medium rounded-xl hover:bg-accent-700 transition-colors cursor-pointer">
+          <i data-id="26" data-lucide="file-down" class="w-4 h-4"></i>
+          <span data-id="27" class="hidden sm:inline">Export PDF</span>
+          <span data-id="28" class="sm:hidden">Export</span>
+        </button>
+        <button data-id="29" id="mobile-menu-btn" class="md:hidden p-2 rounded-lg hover:bg-warm-100 cursor-pointer">
+          <i data-id="30" data-lucide="menu" class="w-6 h-6 text-warm-700"></i>
+        </button>
+      </div>
+    </div>
+    <div data-id="31" id="custom-range-container" class="hidden max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pb-3">
+      <div data-id="32" class="flex items-center gap-2 flex-wrap">
+        <span data-id="33" class="text-sm text-warm-600 font-medium">From</span>
+        <select data-id="34" id="custom-from" class="text-sm border border-warm-200 rounded-xl px-3 py-2 bg-white text-warm-800 focus:outline-none focus:ring-2 focus:ring-accent-500 cursor-pointer"></select>
+        <span data-id="35" class="text-sm text-warm-400">—</span>
+        <span data-id="36" class="text-sm text-warm-600 font-medium">To</span>
+        <select data-id="37" id="custom-to" class="text-sm border border-warm-200 rounded-xl px-3 py-2 bg-white text-warm-800 focus:outline-none focus:ring-2 focus:ring-accent-500 cursor-pointer"></select>
+        <button data-id="38" id="custom-apply-btn" class="text-sm font-medium bg-accent-600 text-white px-4 py-2 rounded-xl hover:bg-accent-700 transition-colors cursor-pointer">Apply</button>
+      </div>
+    </div>
+    <div data-id="39" class="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pb-3 hidden md:block">
+      <nav data-id="40" class="flex gap-2" id="desktop-tabs">
+        <button data-id="41" data-tab="overview" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-accent-600 text-white">Overview</button>
+        <button data-id="42" data-tab="membership" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-warm-100 text-warm-700 hover:bg-warm-200">Membership</button>
+        <button data-id="43" data-tab="revenue" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-warm-100 text-warm-700 hover:bg-warm-200">Revenue</button>
+        <button data-id="44" data-tab="events" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-warm-100 text-warm-700 hover:bg-warm-200">Events</button>
+        <button data-id="45" data-tab="activity" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-warm-100 text-warm-700 hover:bg-warm-200">Activity</button>
+        <button data-id="46" data-tab="board" class="tab-btn px-4 py-2 rounded-full text-sm font-medium cursor-pointer transition-colors bg-warm-100 text-warm-700 hover:bg-warm-200">Board</button>
+      </nav>
+    </div>
+  </header>
+
+  <nav data-id="47" id="mobile-menu" class="hidden fixed inset-0 bg-white z-50 flex flex-col p-5">
+    <div data-id="48" class="flex justify-between items-center mb-6">
+      <h2 data-id="49" class="text-lg font-bold text-warm-900">Navigation</h2>
+      <button data-id="50" id="mobile-menu-close" class="p-2 cursor-pointer"><i data-id="51" data-lucide="x" class="w-6 h-6 text-warm-700"></i></button>
+    </div>
+    <div data-id="52" class="flex flex-col gap-2" id="mobile-tabs">
+      <button data-id="53" data-tab="overview" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-accent-600 text-white">Overview</button>
+      <button data-id="54" data-tab="membership" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-warm-100 text-warm-700">Membership</button>
+      <button data-id="55" data-tab="revenue" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-warm-100 text-warm-700">Revenue</button>
+      <button data-id="56" data-tab="events" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-warm-100 text-warm-700">Events</button>
+      <button data-id="57" data-tab="activity" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-warm-100 text-warm-700">Activity</button>
+      <button data-id="58" data-tab="board" class="mobile-tab-btn text-left px-4 py-3 rounded-xl text-base font-medium cursor-pointer bg-warm-100 text-warm-700">Board</button>
+    </div>
+  </nav>
+
+  <main data-id="59" class="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6">
+    <!-- OVERVIEW TAB -->
+    <section data-id="60" id="tab-overview" class="tab-section active">
+      <div data-id="61" id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6"></div>
+      <div data-id="62" id="overview-budget-section" class="mb-6 hidden">
+        <div data-id="63" class="chart-card">
+          <div data-id="64" class="chart-header"><h3 data-id="65" class="text-sm font-semibold text-warm-800 flex items-center gap-2"><i data-id="66" data-lucide="target" class="w-4 h-4 text-accent-600"></i>2026 Budget Progress</h3><button data-id="67" class="info-btn" data-info="budget-progress">ⓘ</button></div>
+          <div data-id="68" id="overview-budget-progress" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+      <div data-id="69" id="seasonal-heatmap-section" class="chart-card mb-6">
+        <div data-id="70" class="chart-header">
+          <h3 data-id="71" class="text-sm font-semibold text-warm-800">Seasonal Patterns</h3>
+          <div data-id="72" class="flex items-center gap-2">
+            <div data-id="73" id="seasonal-pills" class="flex gap-1"></div>
+            <button data-id="74" class="info-btn" data-info="seasonal-heatmap">ⓘ</button>
+          </div>
+        </div>
+        <div data-id="75" id="seasonal-heatmap-grid"></div>
+      </div>
+      <div data-id="76" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div data-id="77" class="chart-card"><div data-id="78" class="chart-header"><h3 data-id="79" class="text-sm font-semibold text-warm-800">Membership vs NaREIA Average</h3><button data-id="80" class="info-btn" data-info="overview-membership">ⓘ</button></div><div data-id="81" class="h-64 md:h-80"><canvas data-id="82" id="overview-membership-chart"></canvas></div></div>
+        <div data-id="83" class="chart-card"><div data-id="84" class="chart-header"><h3 data-id="85" class="text-sm font-semibold text-warm-800">Monthly Revenue Trend</h3><button data-id="86" class="info-btn" data-info="overview-revenue">ⓘ</button></div><div data-id="87" class="h-64 md:h-80"><canvas data-id="88" id="overview-revenue-chart"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- MEMBERSHIP TAB -->
+    <section data-id="89" id="tab-membership" class="tab-section">
+      <div data-id="90" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="91" class="chart-card"><div data-id="92" class="chart-header"><h3 data-id="93" class="text-sm font-semibold text-warm-800">Membership Type Breakdown (Latest Month)</h3><button data-id="94" class="info-btn" data-info="mem-type-breakdown">ⓘ</button></div><div data-id="95" class="flex flex-col md:flex-row items-center gap-4"><div data-id="96" class="h-64 w-full md:w-1/2"><canvas data-id="97" id="mem-doughnut"></canvas></div><div data-id="98" id="mem-doughnut-legend" class="text-sm text-warm-700 space-y-2 w-full md:w-1/2"></div></div></div>
+        <div data-id="99" class="chart-card"><div data-id="100" class="chart-header"><h3 data-id="101" class="text-sm font-semibold text-warm-800">Membership Growth Trend</h3><button data-id="102" class="info-btn" data-info="mem-growth">ⓘ</button></div><div data-id="103" class="h-64 md:h-80"><canvas data-id="104" id="mem-growth-chart"></canvas></div></div>
+      </div>
+      <div data-id="105" class="chart-card mb-6">
+        <div data-id="106" class="chart-header"><h3 data-id="107" class="text-sm font-semibold text-warm-800">Membership Mix Over Time (% of Paying Members)</h3><button data-id="108" class="info-btn" data-info="mem-mix">ⓘ</button></div>
+        <div data-id="109" class="h-64 md:h-80"><canvas data-id="110" id="mem-mix-chart"></canvas></div>
+      </div>
+      <div data-id="111" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="112" class="chart-card"><div data-id="113" class="chart-header"><h3 data-id="114" class="text-sm font-semibold text-warm-800">New Members vs Expired</h3><button data-id="115" class="info-btn" data-info="mem-new-expired">ⓘ</button></div><div data-id="116" class="h-64 md:h-80"><canvas data-id="117" id="mem-new-expired"></canvas></div></div>
+        <div data-id="118" class="chart-card"><div data-id="119" class="chart-header"><h3 data-id="120" class="text-sm font-semibold text-warm-800">Acquisition Funnel: New PROS Users vs First-Time Guests vs New Members</h3><button data-id="121" class="info-btn" data-info="mem-acquisition">ⓘ</button></div><p data-id="122" class="text-xs text-warm-400 mb-3">Online discovery → Event visit → Membership conversion</p><div data-id="123" class="h-64 md:h-80"><canvas data-id="124" id="mem-acquisition-funnel"></canvas></div></div>
+      </div>
+      <div data-id="125" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="126" class="chart-card"><div data-id="127" class="chart-header"><h3 data-id="128" class="text-sm font-semibold text-warm-800">New Members Added — Monthly</h3><button data-id="129" class="info-btn" data-info="mem-new-monthly">ⓘ</button></div><div data-id="130" class="h-64 md:h-80"><canvas data-id="131" id="mem-new-monthly"></canvas></div></div>
+        <div data-id="132" class="chart-card"><div data-id="133" class="chart-header"><h3 data-id="134" class="text-sm font-semibold text-warm-800">New Members Added — Cumulative</h3><button data-id="135" class="info-btn" data-info="mem-new-cumulative">ⓘ</button></div><div data-id="136" class="h-64 md:h-80"><canvas data-id="137" id="mem-new-cumulative"></canvas></div></div>
+      </div>
+      <div data-id="138" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="139" class="chart-card"><div data-id="140" class="chart-header"><h3 data-id="141" class="text-sm font-semibold text-warm-800">Expired / Not Renewed — Monthly</h3><button data-id="142" class="info-btn" data-info="mem-expired-monthly">ⓘ</button></div><div data-id="143" class="h-64 md:h-80"><canvas data-id="144" id="mem-expired-monthly"></canvas></div></div>
+        <div data-id="145" class="chart-card"><div data-id="146" class="chart-header"><h3 data-id="147" class="text-sm font-semibold text-warm-800">Expired / Not Renewed — Cumulative</h3><button data-id="148" class="info-btn" data-info="mem-expired-cumulative">ⓘ</button></div><div data-id="149" class="h-64 md:h-80"><canvas data-id="150" id="mem-expired-cumulative"></canvas></div></div>
+      </div>
+      <div data-id="151" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="152" class="chart-card"><div data-id="153" class="chart-header"><h3 data-id="154" class="text-sm font-semibold text-warm-800">Retention Rates</h3><button data-id="155" class="info-btn" data-info="mem-retention">ⓘ</button></div><div data-id="156" class="h-64 md:h-80"><canvas data-id="157" id="mem-retention"></canvas></div></div>
+        <div data-id="158" class="chart-card"><div data-id="159" class="chart-header"><h3 data-id="160" class="text-sm font-semibold text-warm-800">Net Growth</h3><button data-id="161" class="info-btn" data-info="mem-net-growth">ⓘ</button></div><div data-id="162" class="h-64 md:h-80"><canvas data-id="163" id="mem-net-growth"></canvas></div></div>
+      </div>
+      <div data-id="164" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="165" class="chart-card"><div data-id="166" class="chart-header"><h3 data-id="167" class="text-sm font-semibold text-warm-800">New Member Sources</h3><button data-id="168" class="info-btn" data-info="mem-sources">ⓘ</button></div><div data-id="169" class="h-64 md:h-80"><canvas data-id="170" id="mem-sources"></canvas></div></div>
+        <div data-id="171" class="chart-card"><div data-id="172" class="chart-header"><h3 data-id="173" class="text-sm font-semibold text-warm-800">Vendor Members</h3><button data-id="174" class="info-btn" data-info="mem-vendor">ⓘ</button></div><div data-id="175" class="h-64 md:h-80"><canvas data-id="176" id="mem-vendor-chart"></canvas></div></div>
+      </div>
+      <div data-id="177" class="chart-card mb-6">
+        <div data-id="178" class="chart-header"><h3 data-id="179" class="text-sm font-semibold text-warm-800">Channel Effectiveness: Guests Attracted vs Members Converted</h3><button data-id="180" class="info-btn" data-info="mem-channel">ⓘ</button></div>
+        <div data-id="181" class="h-64 md:h-80"><canvas data-id="182" id="mem-channel-chart"></canvas></div>
+      </div>
+      <div data-id="183" class="chart-card mb-6">
+        <div data-id="184" class="chart-header"><h3 data-id="185" class="text-sm font-semibold text-warm-800">Acquisition Funnel: Web → PROS → Guest → Member</h3><button data-id="186" class="info-btn" data-info="mem-full-funnel">ⓘ</button></div>
+        <div data-id="187" class="h-64 md:h-80"><canvas data-id="188" id="mem-full-funnel-chart"></canvas></div>
+      </div>
+      <div data-id="189" class="info-card"><i data-id="190" data-lucide="info" class="w-5 h-5 text-accent-600 flex-shrink-0 mt-0.5"></i><p data-id="191" class="text-sm text-accent-900">The current dataset tracks Total Vendor Members but does not distinguish between vendor memberships and individual vendor members. Consider adding a "Vendor Memberships" count to capture multi-seat vendors.</p></div>
+    </section>
+
+    <!-- REVENUE TAB -->
+    <section data-id="192" id="tab-revenue" class="tab-section">
+      <div data-id="193" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="194" class="chart-card"><div data-id="195" class="chart-header"><h3 data-id="196" class="text-sm font-semibold text-warm-800">Monthly Revenue Trend</h3><button data-id="197" class="info-btn" data-info="rev-trend">ⓘ</button></div><div data-id="198" class="h-64 md:h-80"><canvas data-id="199" id="rev-trend"></canvas></div></div>
+        <div data-id="200" class="chart-card"><div data-id="201" class="chart-header"><h3 data-id="202" class="text-sm font-semibold text-warm-800">Revenue by Category</h3><button data-id="203" class="info-btn" data-info="rev-category">ⓘ</button></div><div data-id="204" class="h-64 md:h-80"><canvas data-id="205" id="rev-category"></canvas></div></div>
+      </div>
+      <div data-id="206" id="budget-section" class="mb-6">
+        <div data-id="207" class="chart-card mb-4"><div data-id="208" class="chart-header"><h3 data-id="209" class="text-sm font-semibold text-warm-800">2026 Budget vs Actual</h3><button data-id="210" class="info-btn" data-info="rev-budget">ⓘ</button></div><div data-id="211" class="h-64 md:h-80"><canvas data-id="212" id="rev-budget"></canvas></div></div>
+        <div data-id="213" id="budget-progress" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+      <div data-id="214" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="215" class="chart-card"><div data-id="216" class="chart-header"><h3 data-id="217" class="text-sm font-semibold text-warm-800">Year-over-Year Comparison</h3><button data-id="218" class="info-btn" data-info="rev-yoy">ⓘ</button></div><div data-id="219" class="h-64 md:h-80"><canvas data-id="220" id="rev-yoy"></canvas></div></div>
+        <div data-id="221" class="chart-card">
+          <div data-id="222" class="chart-header"><h3 data-id="223" class="text-sm font-semibold text-warm-800">REIA Bucks</h3><button data-id="224" class="info-btn" data-info="rev-reia-bucks">ⓘ</button></div>
+          <div data-id="225" class="flex gap-4 mb-3 flex-wrap">
+            <div data-id="226" class="bg-warm-50 rounded-xl px-4 py-3 flex-1 min-w-[140px]"><p data-id="227" class="text-xs text-warm-500 uppercase tracking-wide">Prev Month's Active Liability</p><p data-id="228" id="reia-outstanding" class="text-2xl font-bold text-warm-900">—</p></div>
+            <div data-id="229" class="bg-warm-50 rounded-xl px-4 py-3 flex-1 min-w-[140px]"><p data-id="230" class="text-xs text-warm-500 uppercase tracking-wide">Active Liability</p><p data-id="231" id="reia-liability" class="text-2xl font-bold text-warm-900">—</p></div>
+          </div>
+          <div data-id="232" class="h-48 md:h-56"><canvas data-id="233" id="rev-reia-bucks"></canvas></div>
+        </div>
+      </div>
+      <div data-id="234" class="chart-card mb-6">
+        <div data-id="235" class="chart-header"><h3 data-id="236" class="text-sm font-semibold text-warm-800">Revenue per Event Attendee</h3><button data-id="237" class="info-btn" data-info="rev-per-attendee">ⓘ</button></div>
+        <div data-id="238" class="h-64 md:h-80"><canvas data-id="239" id="rev-per-attendee-chart"></canvas></div>
+      </div>
+      <div data-id="240" class="chart-card mb-6">
+        <div data-id="241" class="chart-header"><h3 data-id="242" class="text-sm font-semibold text-warm-800">REIA Bucks: Issued vs Redeemed with Current Total Active Liability</h3><button data-id="243" class="info-btn" data-info="rev-bucks-velocity">ⓘ</button></div>
+        <div data-id="244" class="h-64 md:h-80"><canvas data-id="245" id="rev-bucks-velocity-chart"></canvas></div>
+      </div>
+      <div data-id="246" class="chart-card">
+        <div data-id="247" class="chart-header"><h3 data-id="248" class="text-sm font-semibold text-warm-800">Annual Revenue Summary</h3><button data-id="249" class="info-btn" data-info="rev-annual">ⓘ</button></div>
+        <div data-id="250" class="overflow-x-auto">
+          <table data-id="251" class="w-full text-sm"><thead data-id="252"><tr data-id="253" class="border-b border-warm-200 text-left"><th data-id="254" class="py-2 px-3 text-warm-600 font-semibold">Year</th><th data-id="255" class="py-2 px-3 text-warm-600 font-semibold text-right"># Transactions</th><th data-id="256" class="py-2 px-3 text-warm-600 font-semibold text-right">Total Revenue</th><th data-id="257" class="py-2 px-3 text-warm-600 font-semibold text-right">Avg $/Transaction</th></tr></thead><tbody data-id="258" id="rev-annual-body"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- EVENTS TAB -->
+    <section data-id="259" id="tab-events" class="tab-section">
+      <div data-id="260" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        <div data-id="261" id="ftg-kpi" class="bg-white rounded-2xl shadow-sm border border-warm-200 p-5 relative"><button data-id="262" class="info-btn absolute top-3 right-3" data-info="evt-ftg-kpi">ⓘ</button></div>
+        <div data-id="263" id="guest-conv-kpi" class="bg-white rounded-2xl shadow-sm border border-warm-200 p-5 relative"><button data-id="264" class="info-btn absolute top-3 right-3" data-info="evt-ftg-kpi">ⓘ</button></div>
+        <div data-id="265" id="prereg-kpi" class="bg-white rounded-2xl shadow-sm border border-warm-200 p-5 relative"></div>
+      </div>
+      <div data-id="266" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="267" class="chart-card"><div data-id="268" class="chart-header"><h3 data-id="269" class="text-sm font-semibold text-warm-800">Monthly Attendance Trend</h3><button data-id="270" class="info-btn" data-info="evt-attendance">ⓘ</button></div><div data-id="271" class="h-64 md:h-80"><canvas data-id="272" id="evt-attendance"></canvas></div></div>
+        <div data-id="273" class="chart-card"><div data-id="274" class="chart-header"><h3 data-id="275" class="text-sm font-semibold text-warm-800">Per-Event Attendance Over Time</h3><button data-id="276" class="info-btn" data-info="evt-stacked">ⓘ</button></div><div data-id="277" class="h-64 md:h-80"><canvas data-id="278" id="evt-per-event"></canvas></div></div>
+      </div>
+      <div data-id="279" class="chart-card mb-6"><div data-id="280" class="chart-header"><h3 data-id="281" class="text-sm font-semibold text-warm-800" id="evt-breakdown-title">Per-Event Breakdown (Latest Month)</h3><button data-id="282" class="info-btn" data-info="evt-breakdown">ⓘ</button></div><div data-id="283" id="evt-breakdown-cards" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div></div>
+      <div data-id="284" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="285" class="chart-card"><div data-id="286" class="chart-header"><h3 data-id="287" class="text-sm font-semibold text-warm-800">First-Time Guest Sources</h3><button data-id="288" class="info-btn" data-info="evt-guest-sources">ⓘ</button></div><div data-id="289" class="h-64 md:h-80"><canvas data-id="290" id="evt-guest-sources"></canvas></div></div>
+        <div data-id="291" class="chart-card"><div data-id="292" class="chart-header"><h3 data-id="293" class="text-sm font-semibold text-warm-800">Avg Visits per Visitor</h3><button data-id="294" class="info-btn" data-info="evt-avg-visits">ⓘ</button></div><div data-id="295" class="h-64 md:h-80"><canvas data-id="296" id="evt-avg-visits"></canvas></div></div>
+      </div>
+      <div data-id="297" class="chart-card mb-6"><div data-id="298" class="chart-header"><h3 data-id="299" class="text-sm font-semibold text-warm-800">Preregistration Rate (%)</h3><button data-id="300" class="info-btn" data-info="evt-prereg-rate">ⓘ</button></div><div data-id="301" class="h-64 md:h-80"><canvas data-id="302" id="evt-prereg-rate"></canvas></div></div>
+      <div data-id="303" class="chart-card mb-6">
+        <div data-id="304" class="chart-header"><h3 data-id="305" class="text-sm font-semibold text-warm-800">Attendance Breakdown: Preregistered vs No-Shows vs Walk-ins</h3><button data-id="306" class="info-btn" data-info="evt-att-breakdown">ⓘ</button></div>
+        <div data-id="307" class="h-64 md:h-80"><canvas data-id="308" id="evt-att-breakdown-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY TAB -->
+    <section data-id="309" id="tab-activity" class="tab-section">
+      <div data-id="310" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="311" class="chart-card"><div data-id="312" class="chart-header"><h3 data-id="313" class="text-sm font-semibold text-warm-800">PROS Users (Total)</h3><button data-id="314" class="info-btn" data-info="act-pros">ⓘ</button></div><div data-id="315" class="flex gap-3 mb-3 flex-wrap"><div data-id="316" class="bg-warm-50 rounded-xl px-3 py-2"><p data-id="317" class="text-xs text-warm-500">Websites</p><p data-id="318" id="pros-websites" class="text-lg font-bold text-warm-900">—</p></div><div data-id="319" class="bg-warm-50 rounded-xl px-3 py-2"><p data-id="320" class="text-xs text-warm-500">Premium</p><p data-id="321" id="pros-premium" class="text-lg font-bold text-warm-900">—</p></div></div><div data-id="322" class="h-56 md:h-64"><canvas data-id="323" id="act-pros-total"></canvas></div></div>
+        <div data-id="324" class="chart-card"><div data-id="325" class="chart-header"><h3 data-id="326" class="text-sm font-semibold text-warm-800">New PROS Users per Month</h3><button data-id="327" class="info-btn" data-info="act-pros">ⓘ</button></div><div data-id="328" class="h-64 md:h-80"><canvas data-id="329" id="act-pros-new"></canvas></div></div>
+      </div>
+      <div data-id="330" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="331" class="chart-card"><div data-id="332" class="chart-header"><h3 data-id="333" class="text-sm font-semibold text-warm-800">Social Media Growth</h3><button data-id="334" class="info-btn" data-info="act-social">ⓘ</button></div><div data-id="335" class="flex gap-3 mb-3 flex-wrap"><div data-id="336" class="bg-warm-50 rounded-xl px-3 py-2"><p data-id="337" class="text-xs text-warm-500">FB Followers</p><p data-id="338" id="act-fb-followers" class="text-lg font-bold text-warm-900">—</p></div><div data-id="339" class="bg-warm-50 rounded-xl px-3 py-2"><p data-id="340" class="text-xs text-warm-500">FB Page Likes</p><p data-id="341" id="act-fb-likes" class="text-lg font-bold text-warm-900">—</p></div></div><div data-id="342" class="h-56 md:h-64"><canvas data-id="343" id="act-social"></canvas></div></div>
+        <div data-id="344" class="chart-card"><div data-id="345" class="chart-header"><h3 data-id="346" class="text-sm font-semibold text-warm-800">Facebook New Members per Month</h3><button data-id="347" class="info-btn" data-info="act-fb-new">ⓘ</button></div><div data-id="348" class="h-64 md:h-80"><canvas data-id="349" id="act-fb-new"></canvas></div></div>
+      </div>
+      <div data-id="350" class="info-card mb-6"><i data-id="351" data-lucide="info" class="w-5 h-5 text-accent-600 flex-shrink-0 mt-0.5"></i><p data-id="352" class="text-sm text-accent-900">Web traffic data available from Aug 2024 onward.</p></div>
+      <div data-id="353" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="354" class="chart-card"><div data-id="355" class="chart-header"><h3 data-id="356" class="text-sm font-semibold text-warm-800">Website Page Views</h3><button data-id="357" class="info-btn" data-info="act-web-views">ⓘ</button></div><div data-id="358" class="h-64 md:h-80"><canvas data-id="359" id="act-web-views"></canvas></div></div>
+        <div data-id="360" class="chart-card"><div data-id="361" class="chart-header"><h3 data-id="362" class="text-sm font-semibold text-warm-800">Website Users</h3><button data-id="363" class="info-btn" data-info="act-web-users">ⓘ</button></div><div data-id="364" class="h-64 md:h-80"><canvas data-id="365" id="act-web-users"></canvas></div></div>
+      </div>
+      <div data-id="366" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div data-id="367" class="chart-card"><div data-id="368" class="chart-header"><h3 data-id="369" class="text-sm font-semibold text-warm-800">Bounce Rate (%)</h3><button data-id="370" class="info-btn" data-info="act-bounce">ⓘ</button></div><div data-id="371" class="h-64 md:h-80"><canvas data-id="372" id="act-bounce"></canvas></div></div>
+        <div data-id="373" class="chart-card"><div data-id="374" class="chart-header"><h3 data-id="375" class="text-sm font-semibold text-warm-800">Traffic Sources (%)</h3><button data-id="376" class="info-btn" data-info="act-traffic">ⓘ</button></div><div data-id="377" class="h-64 md:h-80"><canvas data-id="378" id="act-traffic"></canvas></div></div>
+      </div>
+      <div data-id="379" class="chart-card mb-6">
+        <div data-id="380" class="chart-header"><h3 data-id="381" class="text-sm font-semibold text-warm-800">Website Engagement Quality Index</h3><button data-id="382" class="info-btn" data-info="act-quality">ⓘ</button></div>
+        <div data-id="383" class="h-64 md:h-80"><canvas data-id="384" id="act-quality-chart"></canvas></div>
+      </div>
+      <div data-id="385" class="chart-card"><div data-id="386" class="chart-header"><h3 data-id="387" class="text-sm font-semibold text-warm-800">Email Funnels</h3><button data-id="388" class="info-btn" data-info="act-funnels">ⓘ</button></div><div data-id="389" class="h-64 md:h-80"><canvas data-id="390" id="act-funnels"></canvas></div></div>
+    </section>
+
+    <!-- BOARD TAB -->
+    <section data-id="391" id="tab-board" class="tab-section">
+      <div data-id="392" id="board-kpi-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6"></div>
+      <div data-id="393" class="chart-card mb-6">
+        <div data-id="394" class="chart-header"><h3 data-id="395" class="text-sm font-semibold text-warm-800 flex items-center gap-2"><i data-id="396" data-lucide="trending-up" class="w-4 h-4 text-accent-600"></i>Board Meeting Attendance Over Time</h3><button data-id="397" class="info-btn" data-info="board-attendance">ⓘ</button></div>
+        <div data-id="398" class="h-64 md:h-80"><canvas data-id="399" id="board-attendance-chart"></canvas></div>
+      </div>
+      <div data-id="400" class="bg-white rounded-2xl shadow-sm border border-warm-200 p-5 mb-6 relative">
+        <div data-id="401" class="chart-header"><h3 data-id="402" class="text-sm font-semibold text-warm-800 flex items-center gap-2"><i data-id="403" data-lucide="briefcase" class="w-4 h-4 text-accent-600"></i>Executive Director</h3><button data-id="404" class="info-btn" data-info="board-ed">ⓘ</button></div>
+        <div data-id="405" id="board-ed-card" class="flex flex-col sm:flex-row items-start gap-4"></div>
+      </div>
+      <div data-id="406" class="chart-card mb-6">
+        <div data-id="407" class="chart-header"><h3 data-id="408" class="text-sm font-semibold text-warm-800 flex items-center gap-2"><i data-id="409" data-lucide="award" class="w-4 h-4 text-accent-600"></i>Chairpersons <span data-id="410" class="text-warm-400 font-normal text-xs ml-1">(7)</span></h3><button data-id="411" class="info-btn" data-info="board-chairs">ⓘ</button></div>
+        <div data-id="412" class="overflow-x-auto">
+          <table data-id="413" class="w-full text-sm board-table">
+            <thead data-id="414"><tr data-id="415" class="border-b border-warm-200 text-left">
+              <th data-id="416" class="py-2 px-3 text-warm-600 font-semibold">Name</th>
+              <th data-id="417" class="py-2 px-3 text-warm-600 font-semibold">Term End</th>
+              <th data-id="418" class="py-2 px-3 text-warm-600 font-semibold text-center">Board Attendance</th>
+              <th data-id="419" class="py-2 px-3 text-warm-600 font-semibold text-center">Main Meeting</th>
+              <th data-id="420" class="py-2 px-3 text-warm-600 font-semibold">Last 12 Board Meetings</th>
+            </tr></thead>
+            <tbody data-id="421" id="board-chairs-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div data-id="422" class="info-card"><i data-id="423" data-lucide="info" class="w-5 h-5 text-accent-600 flex-shrink-0 mt-0.5"></i><p data-id="424" class="text-sm text-accent-900">Board attendance is tracked by meeting date (not by month). The time period filter does not apply to this tab. Heatmap shows the last 12 board meetings — green = attended, red = absent, gray = N/A.</p></div>
+
+      <!-- ===== BOARD DECISIONS EXPANDABLE SECTION ===== -->
+      <div class="mt-8" id="board-decisions-section">
+        <button onclick="toggleDecisions()" class="w-full flex items-center justify-between bg-white border border-warm-200 rounded-xl px-5 py-4 shadow-sm hover:shadow-md transition-all" id="decisions-toggle-btn">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-accent-100 flex items-center justify-center">
+              <i data-lucide="clipboard-list" class="w-5 h-5 text-accent-600"></i>
+            </div>
+            <div class="text-left">
+              <div class="text-sm font-semibold text-warm-800">Board Decisions Log</div>
+              <div class="text-xs text-warm-400" id="decisions-count-label">98 decisions recorded — click to expand &amp; search</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-warm-400 transition-transform duration-200" id="decisions-chevron"></i>
+        </button>
+        <div id="decisions-panel" class="hidden mt-3 bg-white border border-warm-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-warm-100 flex flex-col sm:flex-row gap-3 bg-warm-50">
+            <input type="text" id="decisions-search" placeholder="Search topic, person, keyword…" oninput="filterDecisions()" class="flex-1 border border-warm-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-300 bg-white" />
+            <select id="decisions-date-filter" onchange="filterDecisions()" class="border border-warm-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-accent-300">
+              <option value="">All Meetings</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs board-table" id="decisions-table">
+              <thead>
+                <tr class="bg-accent-50 border-b border-accent-100">
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800 whitespace-nowrap">Date</th>
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800">Topic / Motion</th>
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800 whitespace-nowrap">Made By</th>
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800 whitespace-nowrap">Second</th>
+                  <th class="px-4 py-2 text-center font-semibold text-accent-800">Y</th>
+                  <th class="px-4 py-2 text-center font-semibold text-accent-800">N</th>
+                  <th class="px-4 py-2 text-center font-semibold text-accent-800">A</th>
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800">Result</th>
+                  <th class="px-4 py-2 text-left font-semibold text-accent-800">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="decisions-tbody"></tbody>
+            </table>
+          </div>
+          <div id="decisions-empty" class="hidden px-5 py-8 text-center text-warm-400 text-sm">No decisions match your search.</div>
+          <div class="px-5 py-3 border-t border-warm-100 text-xs text-warm-400 flex justify-between items-center bg-warm-50">
+            <span id="decisions-showing-label"></span>
+            <span>Greater Dayton REIA — Board Decisions Log</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-id="425" class="py-8 mt-12 text-center border-t border-warm-200">
+    <p data-id="426" class="text-xs text-warm-400">Data sourced from Greater Dayton REIA Dashboard — Google Sheets</p>
+    <p data-id="427" class="text-xs text-warm-400 mt-1">Made by Copilot · Last updated May 2026</p>
+  </footer>
+
+  <!-- PRINT MODAL -->
+  <div data-id="428" id="print-modal" class="fixed inset-0 z-50 hidden items-center justify-center">
+    <div data-id="429" class="absolute inset-0 bg-black/40" id="print-modal-backdrop"></div>
+    <div data-id="430" class="relative bg-white rounded-2xl shadow-xl border border-warm-200 p-6 w-80 z-10">
+      <h3 data-id="431" class="text-base font-semibold text-warm-900 mb-4 flex items-center gap-2">
+        <i data-id="432" data-lucide="file-down" class="w-5 h-5 text-accent-600"></i>
+        Export PDF
+      </h3>
+      <div data-id="433" class="space-y-3 mb-4">
+        <label data-id="434" class="flex items-center gap-3 cursor-pointer p-3 rounded-xl border border-warm-200 hover:bg-warm-50">
+          <input data-id="435" type="radio" name="print-scope" value="current" checked class="accent-accent-600">
+          <div data-id="436">
+            <p data-id="437" class="text-sm font-medium text-warm-900">Current tab only</p>
+            <p data-id="438" class="text-xs text-warm-500">Prints only the tab you're viewing now</p>
+          </div>
+        </label>
+        <label data-id="439" class="flex items-center gap-3 cursor-pointer p-3 rounded-xl border border-warm-200 hover:bg-warm-50">
+          <input data-id="440" type="radio" name="print-scope" value="all" class="accent-accent-600">
+          <div data-id="441">
+            <p data-id="442" class="text-sm font-medium text-warm-900">All tabs</p>
+            <p data-id="443" class="text-xs text-warm-500">Prints the full dashboard (may be many pages)</p>
+          </div>
+        </label>
+      </div>
+      <div data-id="444" class="bg-accent-50 rounded-xl p-3 mb-5 flex gap-2">
+        <i data-id="445" data-lucide="info" class="w-4 h-4 text-accent-600 flex-shrink-0 mt-0.5"></i>
+        <p data-id="446" class="text-xs text-accent-700">A .pdf file will generate and download directly — no print dialog needed.</p>
+      </div>
+      <div data-id="448" class="flex gap-3">
+        <button data-id="449" id="print-cancel-btn" class="flex-1 px-4 py-2 rounded-xl border border-warm-200 text-warm-700 text-sm font-medium hover:bg-warm-50 transition-colors cursor-pointer">Cancel</button>
+        <button data-id="450" id="print-confirm-btn" class="flex-1 px-4 py-2 rounded-xl bg-accent-600 text-white text-sm font-medium hover:bg-accent-700 transition-colors flex items-center justify-center gap-2 cursor-pointer">
+          <i data-id="451" data-lucide="file-down" class="w-4 h-4"></i>
+          Export PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT BUILDER MODAL -->
+  <div data-id="452" id="report-modal" class="fixed inset-0 z-50 hidden" style="overflow-y:auto;">
+    <div data-id="453" class="bg-white border-b border-warm-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div data-id="454" class="flex items-center gap-3">
+        <i data-id="455" data-lucide="layout-template" class="w-5 h-5 text-accent-600"></i>
+        <h2 data-id="456" class="text-lg font-semibold text-warm-900">Custom Report Builder</h2>
+      </div>
+      <div data-id="457" class="flex items-center gap-3">
+        <button data-id="458" id="report-cancel-btn" class="px-4 py-2 rounded-xl border border-warm-200 text-warm-700 text-sm font-medium hover:bg-warm-50 cursor-pointer">Cancel</button>
+        <button data-id="459" id="report-generate-btn" class="flex items-center gap-2 px-5 py-2 rounded-xl bg-accent-600 text-white text-sm font-medium hover:bg-accent-700 cursor-pointer">
+          <i data-id="460" data-lucide="file-down" class="w-4 h-4"></i>
+          Export PDF
+        </button>
+      </div>
+    </div>
+    <div data-id="461" class="bg-warm-50 min-h-screen">
+      <div data-id="462" class="max-w-4xl mx-auto w-full px-6 py-6 space-y-4">
+        <div data-id="463" class="bg-white rounded-2xl border border-warm-200 p-5">
+          <label data-id="464" class="block text-sm font-semibold text-warm-800 mb-2">Report Title</label>
+          <input data-id="465" id="report-title-input" type="text" value="GDREIA Executive Report — May 2026"
+            class="w-full border border-warm-200 rounded-xl px-4 py-2 text-sm text-warm-900 focus:outline-none focus:ring-2 focus:ring-accent-300"/>
+        </div>
+        <div data-id="466" class="bg-accent-50 rounded-xl border border-accent-200 p-4 flex gap-3">
+          <i data-id="467" data-lucide="info" class="w-4 h-4 text-accent-600 flex-shrink-0 mt-0.5"></i>
+          <p data-id="468" class="text-sm text-accent-700">Select the sections you want included in your report. Each section can have its own independent time period. Click <strong data-id="469">Export PDF</strong> when ready.</p>
+        </div>
+        <div data-id="470" id="report-sections-list" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+
+    // ===== BOARD DECISIONS DATA =====
+    const BOARD_DECISIONS = [
+      {date:"5/4/26",topic:"Approve Agenda",motion:"Marsha Grosmann",second:"Sham Reddy",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Approve Secretary Report of Minutes (as amended)",motion:"Marsha Grosmann",second:"Scott Taylor",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Approve Treasurer's Report",motion:"Kathy Frye",second:"Scott Taylor",yea:4,nay:0,abstain:1,result:"Passed",notes:"Abstain: Georgia Cox"},
+      {date:"5/4/26",topic:"Increase Admin/VA Support Budget $500 to $800/month",motion:"Scott Taylor",second:"Sham Reddy",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Purchase Marblism AI Tool ($288/year)",motion:"Scott Taylor",second:"Merhawit Scramoncini",yea:6,nay:0,abstain:0,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Upgrade Microsoft 365 Family to Premium ($99)",motion:"Scott Taylor",second:"Sham Reddy",yea:6,nay:0,abstain:0,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Approve 'Remote Membership' as official name for Online Membership",motion:"Sham Reddy",second:"Scott Taylor",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Pre-approve Vendor Renewal - Rodney Hines Insurance",motion:"Scott Taylor",second:"Kathy Frye",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/4/26",topic:"Adjourn Meeting (7:42 PM)",motion:"Kathy Frye",second:"Sham Reddy",yea:5,nay:0,abstain:0,result:"Passed",notes:""},
+      {date:"3/30/26",topic:"Approve Agenda",motion:"",second:"",yea:6,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/30/26",topic:"Approve Secretary Minutes",motion:"",second:"",yea:5,nay:null,abstain:1,result:"Passed",notes:"Abstain: Georgia Cox"},
+      {date:"3/30/26",topic:"Approve Treasurer's Report",motion:"",second:"",yea:7,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/30/26",topic:"Introductory Online Only Membership - $99 first year pricing",motion:"Tim Depp",second:"Josh Schwieterman",yea:7,nay:0,abstain:0,result:"Passed",notes:""},
+      {date:"3/2/26",topic:"Approve Agenda",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/2/26",topic:"Approve Secretary Minutes",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:"Georgia Cox note of concern re: Executive Committee"},
+      {date:"3/2/26",topic:"Approve Treasurer's Report",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/2/26",topic:"Board of Elections Signage Approval",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/2/26",topic:"Approve Dynamis LLC as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/2/26",topic:"Approve Deuces Property Preservation as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/2/26",topic:"Approve Agenda",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/2/26",topic:"Approve December 2025 Minutes",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/2/26",topic:"Approve January 2026 Minutes",motion:"",second:"",yea:5,nay:null,abstain:1,result:"Passed",notes:"Abstain: Kathy Frye"},
+      {date:"2/2/26",topic:"Approve $250 D&O Insurance",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/2/26",topic:"Note of concern re: Kathy Frye appointment process",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Noted",notes:""},
+      {date:"2/2/26",topic:"Approve $171 President Zoom Subscription",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/2/26",topic:"Pre-approve Design & Data as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Pre-approved",notes:"No vote required"},
+      {date:"2/2/26",topic:"Pre-approve JM Real Estate Capital as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Pre-approved",notes:"No vote required"},
+      {date:"2/2/26",topic:"Approve November & December 2025 Treasurer's Reports",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Accept 2026 Annual Budget",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Scan and Digitize Historical Minutes & Treasurer PDFs",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Shred Records Older Than 7 Years",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Approve Dayton Realtors Affiliate Partnership",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Approve Precision Pipe Works as Legend Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/17/26",topic:"Adjourn Meeting",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Agenda",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Secretary Minutes",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Treasurer's Report",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve All County NEO Vendor Renewal",motion:"",second:"",yea:7,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve McSwain Carpet Vendor Renewal",motion:"",second:"",yea:7,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Bishop Associates Vendor Renewal",motion:"",second:"",yea:7,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Real Property Management Vendor Renewal",motion:"",second:"",yea:7,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve Haka LLC Vendor Renewal",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"12/1/25",topic:"Approve $100 Sales Device Purchase",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Agenda",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Secretary Minutes",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Treasurer's Report",motion:"",second:"",yea:5,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Oakley Pike / Nexa Mortgage as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Lazarus Dickerson / Superior LLC as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Tablet Purchase ($200)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Approve Brochures ($150)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"11/3/25",topic:"Adjourn Meeting",motion:"",second:"",yea:5,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Agenda",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Elect Mike Frye as President (through 9/2026)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Elect Chad Harris as VP (through 9/2026)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Elect Marsha Grosmann as Treasurer (through 9/2026)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Elect Connie Haas as Secretary (through 9/2026)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Vendor Tiers & Benefits Policy",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Sham Reddy Vendor Renewal",motion:"",second:"",yea:4,nay:null,abstain:1,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Direct Mortgage Loans as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Building Confidence Property Inspections as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"9/29/25",topic:"Approve Pure Drywall as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/5/25",topic:"Approve Agenda, Secretary Minutes, Treasurer Report",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/5/25",topic:"Approve $28 Laptop Overage",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"5/5/25",topic:"Adjourn Meeting",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve Agenda, Secretary Report, Treasurer Report",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve DABR Membership ($225)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve $1,500 Laptop Purchase",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve REIA Bucks Video Processing",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve Raul Etayem YouTube Channel Access",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve Filmora Video Subscription",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Approve OREIA Conference ($800)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/31/25",topic:"Adjourn Meeting",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Treasurer's Report",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Co-Chair Committee Action Item",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve CallFire Subscription ($50/month)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Zoom Annual Subscription ($175/year)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Honorary Memberships",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve JM Real Estate as New Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Dawson HVAC as New Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Design & Data as New Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve True Wealth as New Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/3/25",topic:"Approve Nationwide as New Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"7/1/24",topic:"Approve Vendor Marketing Initiative",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"7/1/24",topic:"Tentative Approval - Jireh Junk Haulers as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Tentative",notes:""},
+      {date:"6/3/24",topic:"Approve Guest Sales Pitch Policy",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"6/3/24",topic:"Approve Catering/Meals Budget",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"6/3/24",topic:"Approve Room Cleanup Fee ($100)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"6/3/24",topic:"Pre-approve Nalls Attorneys as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Pre-approved",notes:""},
+      {date:"6/3/24",topic:"Pre-approve Farmers Insurance as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Pre-approved",notes:""},
+      {date:"4/29/24",topic:"Rename Focus Groups Initiative",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"4/29/24",topic:"Remove CashFlow from Programming",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/4/24",topic:"Appoint Tammie Cason as BREI Chair",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/4/24",topic:"Policy - No Home-Based Meetings",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/4/24",topic:"Approve Quarterly Planning Process",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"3/4/24",topic:"Guest Attendance Policy",motion:"",second:"",yea:7,nay:3,abstain:null,result:"Passed",notes:""},
+      {date:"3/4/24",topic:"Approve Video Camera Purchase ($500)",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/5/24",topic:"Approve Park Place Flooring / Cedric Pashi as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/5/24",topic:"Renew Haka / Phil Keller as Vendor",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"2/5/24",topic:"Appoint Cedric Pashi as Vendor Relations Chair",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/4/24",topic:"Appoint Melissa Yatzeck as Furnished Rentals Chair",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""},
+      {date:"1/4/24",topic:"Appoint Joshua Richards & Merhawit Scramoncini as Wholesaling Co-Chairs",motion:"",second:"",yea:null,nay:null,abstain:null,result:"Passed",notes:""}
+    ];
+
+    // ===== BOARD DECISIONS FUNCTIONS =====
+    function toggleDecisions() {
+      var panel = document.getElementById('decisions-panel');
+      var chevron = document.getElementById('decisions-chevron');
+      var hidden = panel.classList.contains('hidden');
+      if (hidden) {
+        panel.classList.remove('hidden');
+        chevron.style.transform = 'rotate(180deg)';
+        if (!panel.dataset.init) {
+          panel.dataset.init = '1';
+          populateDateFilter();
+          renderDecisions(BOARD_DECISIONS);
+        }
+        lucide.createIcons();
+      } else {
+        panel.classList.add('hidden');
+        chevron.style.transform = '';
+      }
+    }
+
+    function populateDateFilter() {
+      var sel = document.getElementById('decisions-date-filter');
+      var seen = {};
+      BOARD_DECISIONS.forEach(function(d) {
+        if (!seen[d.date]) { seen[d.date] = 1; var o = document.createElement('option'); o.value = d.date; o.textContent = d.date; sel.appendChild(o); }
+      });
+    }
+
+    function filterDecisions() {
+      var q = (document.getElementById('decisions-search').value || '').toLowerCase().trim();
+      var df = document.getElementById('decisions-date-filter').value;
+      var list = BOARD_DECISIONS.filter(function(d) {
+        var matchDate = !df || d.date === df;
+        var haystack = [d.date, d.topic, d.motion, d.second, d.result, d.notes].join(' ').toLowerCase();
+        var matchQ = !q || haystack.indexOf(q) !== -1;
+        return matchDate && matchQ;
+      });
+      renderDecisions(list);
+    }
+
+    function renderDecisions(list) {
+      var tbody = document.getElementById('decisions-tbody');
+      var empty = document.getElementById('decisions-empty');
+      var showLabel = document.getElementById('decisions-showing-label');
+      var countLabel = document.getElementById('decisions-count-label');
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        empty.classList.remove('hidden');
+        document.getElementById('decisions-table').classList.add('hidden');
+      } else {
+        empty.classList.add('hidden');
+        document.getElementById('decisions-table').classList.remove('hidden');
+        var lastDate = '';
+        list.forEach(function(d, i) {
+          var tr = document.createElement('tr');
+          tr.className = i % 2 === 0 ? '' : 'bg-warm-50';
+          var rc = d.result === 'Passed' ? 'pct-green' : (d.result === 'Pre-approved' || d.result === 'Tentative') ? 'pct-yellow' : 'pct-gray';
+          var showDate = d.date !== lastDate;
+          lastDate = d.date;
+          var dateCell = showDate ? ('<span class="font-semibold text-accent-700">' + d.date + '</span>') : '<span class="text-warm-300 text-xs">&#8593;</span>';
+          tr.innerHTML = '<td class="px-4 py-2 whitespace-nowrap">' + dateCell + '</td>'
+            + '<td class="px-4 py-2 text-warm-800">' + d.topic + '</td>'
+            + '<td class="px-4 py-2 whitespace-nowrap text-warm-600">' + (d.motion || '&mdash;') + '</td>'
+            + '<td class="px-4 py-2 whitespace-nowrap text-warm-600">' + (d.second || '&mdash;') + '</td>'
+            + '<td class="px-4 py-2 text-center text-warm-700">' + (d.yea !== null ? d.yea : '&mdash;') + '</td>'
+            + '<td class="px-4 py-2 text-center text-warm-700">' + (d.nay !== null ? d.nay : '&mdash;') + '</td>'
+            + '<td class="px-4 py-2 text-center text-warm-700">' + (d.abstain !== null ? d.abstain : '&mdash;') + '</td>'
+            + '<td class="px-4 py-2"><span class="pct-badge ' + rc + '">' + d.result + '</span></td>'
+            + '<td class="px-4 py-2 text-warm-500 italic text-xs">' + (d.notes || '') + '</td>';
+          tbody.appendChild(tr);
+        });
+      }
+      showLabel.textContent = 'Showing ' + list.length + ' of ' + BOARD_DECISIONS.length + ' decisions';
+      countLabel.textContent = BOARD_DECISIONS.length + ' decisions recorded — click to expand & search';
+    }
+
+    lucide.createIcons();
+    Chart.defaults.plugins.datalabels = { display: false };
+
+    // ========== DATA ==========
+    const DATA = {"months":["Jan 24","Feb 24","Mar 24","Apr 24","May 24","Jun 24","Jul 24","Aug 24","Sep 24","Oct 24","Nov 24","Dec 24","Jan 25","Feb 25","Mar 25","Apr 25","May 25","Jun 25","Jul 25","Aug 25","Sep 25","Oct 25","Nov 25","Dec 25","Jan 26","Feb 26","Mar 26","Apr 26","May 26"],"members":{"total":[200,206,202,209,214,214,210,222,219,224,231,236,224,226,230,224,226,228,236,232,228,237,237,238,236,237,232,239,248],"voting":[160,166,164,169,172,174,171,180,178,176,182,187,175,177,177,175,175,178,179,174,176,184,184,181,184,186,179,185,189],"vendor":[19,20,20,20,22,22,24,28,29,29,30,30,27,27,27,27,28,27,27,23,24,32,32,37,39,38,40,42,43],"for1monthly":[17,15,17,19,20,22,21,24,21,22,22,22,22,21,22,22,19,20,22,21,20,21,21,23,21,24,20,19,20],"for1annually":[62,68,69,69,73,72,73,74,73,75,78,77,74,77,77,78,81,79,79,79,78,80,76,75,79,79,74,75,78],"for2monthly":[7,7,7,8,7,9,8,10,10,12,15,16,17,16,14,9,9,7,7,9,7,7,8,8,5,3,1,3,3],"for2annually":[72,71,64,66,66,68,67,68,69,69,69,73,67,68,73,72,72,78,82,79,81,78,82,77,74,76,77,81,84],"totalOther":[18,18,17,17,15,16,10,10,9,9,10,10,10,10,10,10,10,10,9,11,11,10,11,11,11,11,12,12,11],"naReiasAvg":[329,336,339,338,337,335,338,339,340,338,336,331,327,330,322,326,326,324,318,317,318,312,314,312,315,313,314,305,304],"renewals":[12,10,4,9,9,5,7,3,9,5,7,10,16,8,1,14,0,5,13,11,6,13,10,14,7,10,11,12,5],"monthlyRenewalRate":[66.67,76.92,28.57,42.86,64.29,55.56,41.18,37.5,56.25,45.45,70.0,52.63,64.0,53.33,14.29,60.87,0.0,56.0,59.09,57.89,40.0,81.25,52.63,60.87,36.84,55.56,61.11,66.67,45.45],"annualRenewalRate":[66.67,70.97,57.78,53.03,55.0,55.06,52.83,50.0,50.77,50.35,51.66,51.76,64.0,60.0,53.19,53.42,44.32,46.9,48.89,55.19,53.85,56.22,55.88,54.01,36.84,48.65,52.73,56.16,54.76],"newMembers":[10,9,4,7,5,4,7,12,6,7,5,4,7,9,7,3,7,9,9,3,3,11,7,4,10,4,3,7,14],"expired":[6,3,10,12,5,4,10,5,7,6,3,9,9,7,6,9,9,11,9,8,9,3,9,9,12,7,7,6,5],"netGrowth":[5,11,5,3,6,9,9,16,15,17,23,18,-2,1,2,-3,-5,-2,-2,-7,-13,-5,-5,-10,-2,-3,-7,-4,9],"newMemberSources":{"Facebook":[0,null,1,null,null,null,null,1,1,2,null,null,1,null,null,null,null,1,null,null,2,1,null,null,1,null,null,0,2],"Google":[0,null,1,null,1,2,2,1,2,3,null,null,null,2,null,null,1,null,3,2,null,1,null,null,5,2,null,0,2],"Member":[1,1,2,2,2,1,3,2,2,null,2,1,3,3,5,1,3,4,1,null,1,6,4,null,1,1,null,4,4],"Friend/Family":[2,null,null,null,1,null,null,1,null,null,null,1,null,null,null,null,null,null,1,null,null,1,null,2,1,null,null,1,0],"Other":[1,null,null,0,0,null,null,0,null,null,null,1,null,2,null,null,null,1,1,null,null,2,1,1,null,null,null,0,6],"Unknown":[5,6,null,5,1,1,2,7,1,2,3,1,3,2,2,2,3,1,3,1,null,null,2,1,2,1,3,2,0]}},"transactions":{"revenue":[5253,3653,2349.5,4940,3454.5,2298.5,4065,3068,2622,2527.5,4774,3082.5,3408.5,3818,1907,4913,3557,4726,4073,1920,2238.67,5193.97,4020.5,4786,4192.5,3474.01,3595.54,4595.25,6527],"prevYearRev":[4297.5,5975,2582.5,3984,2705,3611,2640,2172,1773,1784.5,2919,3059.17,5253,3613,2349.5,4940,3454.5,2575.5,4304,3265,2622,2527.5,4774,3082.5,3408.5,3818,1907,4913,3557],"membershipRev":[4113,3310,1316.5,3688,1600,2253.5,2859,1333,1408,2070.5,3129,2688.17,3058.5,3747,1398,3730,1415,2802,2792,978,1848,2456.5,2526.5,2368,2374.5,3474.01,1713,3591,2675],"vendorRev":[700,0,350,1203,4.5,0,1148,1197,58,350,1099,350,350,0,0,1183,399,399,1148,350,369.67,2687.47,1197,2397,899,0,1882.54,708.50,798],"workshopRev":[288,0,0,224,840,49,0,0,205,0,0,null,0,0,0,0,945,1525,45,0,0,0,0,0,484,-449,0,239,3034],"doorFees":[null,21,0,0,0,21,0,63,63,0,21,0,0,0,0,0,0,0,63,0,21,0,0,21,0,0,0,42,0],"allParties":[0,0,0,0,0,0,0,0,0,0,552,21,0,0,0,0,0,0,0,0,0,50,277,0,0,0,0,0,0],"credits":[null,null,null,-19,6,-66.5,-19,-6,-282,-42,-61,-84,0,-105,-42,-63,-42,-105,-42,-84,0,-21,-184,-42,-63,-63,-63,-84,0],"reiaBucksOutstanding":[null,null,null,381,null,530,648,718,762,617,652,637,620,700,538,601,643,749,879,933,978,935,1027,1023,1056,1175,1413,930,973],"reiaBucksActiveLiability":[158,220,290,501,545,667,718,762,617,652,637,620,700,790,601,681,769,879,933,978,935,1027,1023,1056,1175,1413,930,973,936],"newREIABucksIssued":[290,70,300,120,50,137,70,50,95,45,80,40,80,90,63,100,86,130,54,45,170,122,155,33,113,327,80,100,98],"reiaBucksUsed":[152,0,0,19,6,0,19,6,240,0,95,57,0,0,0,20,0,0,0,0,213,30,159,0,20,94,363,0,0],"budgetTotal":4763.92,"budgetMembership":3612,"budgetVendor":1151.92,"budgetWorkshop":416.66,"annualSummary":{"years":[2017,2018,2019,2020,2021,2022,2023,2024,2025,2026],"transactions":[438,477,527,318,377,444,463,586,598,237],"totalRev":[66148,90835,67180,44587,42034,44242,37503,38837.64,46134.64,21897.55],"avgPerTransaction":[151,190,127,140,111,100,81,66,77,92]}},"events":{"totalAttendance":[158,178,147,144,124,135,99,98,131,113,117,87,69,99,98,80,110,144,140,106,122,111,117,91,126,123,125,103,164],"firstTimeGuests":[15,16,12,16,8,12,7,9,17,11,22,3,8,9,11,4,9,15,4,17,14,18,13,10,19,14,9,6,10],"totalPreregistered":[145,182,129,106,94,123,99,95,105,92,82,88,50,72,86,54,72,107,116,81,74,73,84,89,90,74,97,61,95],"avgVisitsPerVisitor":[1.6,1.9,1.9,1.5,1.5,1.4,1.5,1.5,1.6,1.4,1.5,1.1,1.3,1.5,1.4,1.4,1.5,1.5,1.6,1.4,1.7,1.3,1.3,1,1.1,1.5,1.4,1.4,1.8],"mainNoShows":[15,14,9,10,8,10,5,10,8,16,9,4,5,11,10,6,5,13,0,7,6,4,2,9,7,3,5,6,7],"thirdWedNoShows":[null,null,8,6,7,9,null,4,null,null,12,11,3,9,6,5,8,0,3,5,4,5,9,null,8,7,3,4,4],"mainPreregistered":[42,46,41,35,40,38,35,40,36,51,28,62,20,36,35,34,23,32,55,29,31,33,27,74,36,28,33,31,26],"thirdWedPreregistered":[16,25,13,11,16,24,13,8,10,9,35,16,8,21,19,9,17,17,15,18,19,14,14,null,18,17,15,8,13],"perEvent":{"Main Monthly":[47,61,60,47,61,63,44,48,50,54,40,62,38,44,47,45,44,54,72,40,55,56,62,65,65,57,53,49,59],"3rd Wednesday":[23,23,9,17,18,25,14,17,19,20,50,15,8,25,26,17,20,33,21,21,30,21,18,null,17,33,27,22,31],"BWRI":[0,8,12,7,5,8,6,3,13,8,8,null,6,11,6,9,9,12,5,8,9,6,12,10,7,9,7,6,6],"Springfield":[6,5,4,6,3,4,3,0,3,2,2,2,2,3,4,3,5,5,5,6,8,11,5,6,7,9,6,6,7],"Dinner/Deals":[15,10,11,4,5,5,8,8,8,3,7,8,3,7,6,6,6,6,12,7,9,10,6,7,5,5,6,7,10],"Buy w/o Bank":[28,17,16,9,16,8,9,7,21,11,12,null,12,null,9,null,null,10,15,null,11,null,9,null,16,null,15,15,8],"Furn Rentals":[14,9,null,9,null,null,6,7,10,null,null,null,null,9,null,null,null,9,null,6,null,null,null,null,9,null,null,5,0],"DealHackersAI":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,11,8,4],"Whole/New":[null,16,7,6,9,8,0,7,4,6,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0],"REI Classes":[null,0,null,null,null,9,null,null,7,null,null,null,null,null,null,null,8,null,null,12,null,null,null,null,null,1,null,0,9]},"guestSources":{"Member":[2,3,11,8,7,7,4,3,3,null,5,1,6,1,null,1,4,3,null,5,6,5,6,5,7,5,6,3,4],"Google":[0,0,1,2,null,1,null,null,null,1,1,null,null,5,2,null,null,6,1,2,3,null,null,null,null,1,2,null,0],"Facebook":[0,0,null,null,null,null,null,1,2,null,1,null,null,null,null,null,1,null,null,3,2,1,1,null,1,3,null,null,1],"Friend/Family":[2,0,null,null,null,1,null,1,2,null,null,null,null,null,null,null,2,3,2,2,null,1,null,2,5,2,1,1,0],"Other":[2,5,0,4,null,1,1,1,2,9,10,2,2,1,3,1,1,2,null,1,3,1,3,null,null,2,null,null,1],"Unknown":[3,6,0,2,1,3,2,3,5,1,2,null,null,2,5,2,1,3,1,5,null,2,3,3,6,1,null,2,4]}},"users":{"totalProsUsers":[6882,6829,6857,6882,6814,6652,6361,6395,6415,6441,6471,6508,6528,6545,6567,6583,6601,6640,6649,6675,6741,6770,6806,6836,6854,6884,6900,6917,6937],"newProsUsers":[33,24,20,32,10,15,9,34,20,16,32,23,20,17,20,17,19,26,9,26,66,29,31,30,28,30,19,17,20],"prosWebsites":[47,46,49,49,52,52,52,52,49,51,50,51,48,48,39,38,37,34,39,37,38,38,39,39,40,42,40,39,43],"prosPremium":[3,3,3,3,3,2,2,2,2,2,2,2,2,2,1,0,0,0,0,1,2,2,2,2,2,2,1,2,3],"fbGroupTotal":[3706,3698,3698,3704,3714,3720,3724,3729,3739,3736,3732,3732,3735,3729,3733,3746,3753,3761,3767,3781,3788,3790,3795,3811,3823,3847,3856,3845,3853],"fbNewMembers":[21,15,3,5,10,6,4,5,10,11,10,10,9,15,14,13,11,8,6,14,7,5,10,17,12,12,13,8,10],"fbFollowers":[null,null,null,null,null,null,null,null,12,39,54,54,null,null,69,69,69,74,82,112,123,131,143,150,167,178,187,206,212],"fbPageLikes":[null,null,null,null,null,null,null,null,8,11,16,16,null,null,25,25,26,29,null,59,69,null,56,97,113,124,133,206,212],"meetupMembers":[472,476,478,478,478,484,489,493,494,493,494,494,null,null,502,504,502,503,504,503,506,507,508,507,508,510,427,420,422],"linkedinFollowers":[null,null,null,null,null,null,null,85,85,86,86,96,98,100,101,102,103,106,108,110,110,111,113,114,116,118,119,120,122],"webViews":[null,null,null,null,null,null,null,2403,3708,2864,2841,2277,2618,3397,2533,2727,3111,4082,3661,5862,5286,5660,4417,3742,5498,4019,3817,3908,4064],"webUsers":[null,null,null,null,null,null,null,487,623,646,502,558,614,696,560,553,527,797,699,930,1347,1765,1721,2031,2394,1323,1249,1405,1061],"bounceRate":[null,null,null,null,null,null,null,45.79,47.1,49.0,44.61,48.7,48.88,44.89,48.99,47.11,54.4,46.06,46.68,48.08,43.38,54.12,65.27,74.83,67.23,66.11,66.59,68.31,61.45],"trafficDirect":[null,null,null,null,null,null,null,70.23,67.74,67.34,59.96,51.28,57.14,58.39,56.15,61.09,66.79,68.67,70.56,71.11,76.38,78.43,85.2,87.98,75.06,51.98,47.18,85.67,64.74],"trafficOrganic":[null,null,null,null,null,null,null,21.77,20.87,24.46,23.9,36.2,30.9,31.59,34.05,28.7,23.91,22.17,21.41,18.69,15.09,15.76,9.42,7.18,12.21,35.39,38.98,9.23,24.88],"trafficReferral":[null,null,null,null,null,null,null,3.08,4.49,3.3,3.0,6.59,5.44,3.72,4.78,4.05,3.42,3.05,3.1,2.22,2.09,1.96,1.35,0.78,1.11,2.64,5.46,1.52,2.45],"trafficSocial":[null,null,null,null,null,null,null,4.93,6.9,5.0,13.15,5.02,6.1,3.95,5.13,5.63,5.88,3.69,4.37,7.71,5.69,3.69,4.0,3.96,11.23,9.69,8.01,3.51,8.4],"newUserActiveFunnel":[null,null,null,null,null,null,83,91,99,100,88,66,54,50,40,39,33,37,39,35,38,23,28,42,51,54,55,52,50],"firstTimeGuestFunnel":[null,null,null,null,null,null,76,104,109,114,136,150,157,105,103,94,102,113,101,112,90,94,78,74,71,77,78,80,74],"newMemberFunnel":[null,null,null,null,null,null,34,41,46,50,58,71,80,89,94,82,86,81,81,79,69,61,64,71,77,81,80,87,92]}};
+
+    const BOARD = {
+      meetingDates: ["10/2/23","10/30/23","12/4/23","1/20/24","2/5/24","3/4/24","4/1/24","4/29/24","6/3/24","7/1/24","8/5/24","8/26/24","9/30/24","11/4/24","12/2/24","1/18/25","2/3/25","3/3/25","3/31/25","5/5/25","6/2/25","6/30/25","8/4/25","9/3/25","10/1/25","11/3/25","12/1/25","1/7/26","2/2/26","3/2/26","4/1/26","5/4/26"],
+      totalAttended: [7,null,null,7,7,8,6,8,8,6,6,8,8,6,7,7,0,8,7,8,8,6,7,8,7,6,7,7,7,6,9,7],
+      totalPct: [81,null,null,64,64,73,55,73,73,55,55,80,80,60,70,70,0,80,70,89,89,67,78,89,78,67,70,70,70,60,90,70],
+      chairpersons: {
+        "Chad Harris (edu)": { termEnd:"", pct:67, board:[0,1,1,1,1,1,0,1,1,0,0,1,1,1,0,1,null,1,0,0,1,0,1,1,0,0,0,0,0,0,0,0], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,1,1,0,0,1,0,1,1,1,1,0,1,1,1,0,0] },
+        "Pam Lynch": { termEnd:"9/30/26", pct:67, board:[null,null,null,null,null,null,null,null,null,null,null,1,1,1,1,0,null,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1,1,0,1,1,1,1,0,1,1,1,0,1,1,1,1,1] },
+        "Jessica Bettinger": { termEnd:"9/1/28", pct:null, board:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,1,1,0,0,0,0,0], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,0,0,0] },
+        "Roslyn Neal": { termEnd:"10/1/28", pct:100, board:[null,null,null,null,null,null,null,null,null,null,null,0,1,0,1,1,null,1,1,0,1,0,1,1,1,1,1,0,1,1,1,0], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1,1,1,1,1,1,0,1,1,0,1,1,1,1,1,1,0] },
+        "Devari Reid": { termEnd:"10/1/28", pct:null, board:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1,1,1,1,1,0], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,1,1,1,1,1] },
+        "Jennifer Ray": { termEnd:"", pct:null, board:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1,0,0,0,0,0], main:[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1,1,0,0,0,0] },
+        "Tammie Cason": { termEnd:"2/28/29", pct:0, board:[null,null,null,null,null,null,null,null,null,null,null,1,1,1,0,0,null,1,1,0,0,0,0,0,0,1,1,1,1,1,0,1], main:[null,null,null,null,null,null,null,null,null,null,null,1,0,1,0,1,0,1,1,0,0,0,0,0,0,1,null,1,1,1,1,1] }
+      },
+      execDirector: {
+        "Kimberly Weiss": { pct:75, board:[null,null,1,1,1,1,1,1,1,1,1,1,1,1,1,1,null,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], main:[null,null,null,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1] }
+      }
+    };
+
+    // ========== INFO DESCRIPTIONS ==========
+    const INFO_TEXTS = {
+      "kpi-cards": "Snapshot of key metrics for the selected time period. Revenue shows period total; Retention & Churn show period averages; Members show latest snapshot. Trends compare the last month to its predecessor.",
+      "budget-progress": "Compares 2026 year-to-date revenue against monthly budget targets ($4,763.92/mo total). Green ≥80%, yellow 50-80%, red <50% of target.",
+      "seasonal-heatmap": "Shows monthly values across years to reveal cyclical patterns. Darker colors indicate higher values. Toggle between Revenue, Attendance, and New Members.",
+      "overview-membership": "Total members vs NaREIA national average (dashed line). Data source: Members tab.",
+      "overview-revenue": "Total monthly revenue with prior-year comparison (dashed line). Data source: Transactions tab.",
+      "mem-type-breakdown": "Doughnut showing current month's membership composition. Categories: For-1 Monthly, For-1 Annually, For-2 Monthly, For-2 Annually, Vendor, Other (Board, Staff, Lifetime, etc.).",
+      "mem-mix": "Shows how the proportion of monthly vs annual vs vendor memberships shifts over time. A higher annual share indicates more stable, predictable revenue.",
+      "mem-growth": "Total, Voting, and Vendor member counts with NaREIA national average as benchmark (dashed line). Data source: Members tab.",
+      "mem-new-expired": "Green bars = new members added that month. Red bars = members who expired or did not renew. Data source: Members tab, New Members and Expired rows.",
+      "mem-acquisition": "Compares new PROS user signups (online discovery), first-time event guests (physical visit), and new members (conversion) side by side to visualize the membership pipeline.",
+      "mem-new-monthly": "Count of new members added each month. Data source: Members tab, New Members row.",
+      "mem-new-cumulative": "Running total of new members added within the selected time period. Resets at the start of the selected range.",
+      "mem-expired-monthly": "Count of memberships that expired or were not renewed each month. Data source: Members tab, Expired row.",
+      "mem-expired-cumulative": "Running total of expired memberships within the selected time period.",
+      "mem-retention": "Monthly renewal rate = renewals / (renewals + expired) for that month. Annual renewal rate = rolling 12-month calculation. Data source: Members tab.",
+      "mem-net-growth": "New members minus expired members. Values above 0 = growing, below 0 = shrinking. Data source: Members tab.",
+      "mem-sources": "How new members reported finding GDREIA. Categories: Facebook, Google, Member Referral, Friend/Family, Other, Unknown. Data source: Members tab.",
+      "mem-channel": "Compares first-time guest sources (from Events tab) against new member sources (from Members tab) for the same channels. Conversion rate = members / guests × 100.",
+      "mem-full-funnel": "Acquisition pipeline from web visitor to member. Conversion rates calculated between each stage. Note: Web data available from Aug 2024 only; earlier months excluded from web visitor counts.",
+      "mem-vendor": "Trend of total vendor member count over time. Data source: Members tab.",
+      "rev-trend": "Total monthly revenue with prior-year comparison (dashed line). Data source: Transactions tab.",
+      "rev-category": "Breakdown of revenue sources: Memberships, Vendors, Workshops, Door Fees, Parties, Credits. Data source: Transactions tab.",
+      "rev-budget": "2026 only. Compares actual monthly revenue against budget targets. Budgets: Memberships $3,612/mo, Vendors $1,151.92/mo, Workshops $416.66/mo.",
+      "rev-yoy": "Side-by-side comparison of same-month revenue across years with percentage change. Data source: Transactions tab.",
+      "rev-per-attendee": "Total monthly revenue divided by total event attendance. Measures the revenue value generated per person attending events. Data source: Transactions + Events tabs.",
+      "rev-bucks-velocity": "Tracks NEW REIA Bucks Issued (green bars, Row 17 Transactions tab) vs REIA Bucks Redeemed (red bars, Row 21 Transactions tab). Blue line = Current Total Active Liability (Row 18). Rising liability without redemption may indicate low engagement.",
+      "rev-reia-bucks": "Previous Month's Active Liability = total unredeemed REIA Bucks carried from the prior month. Source: Transactions tab, Row 18 (Previous month's Active REIA Bucks).",
+      "rev-annual": "Year-over-year totals: transaction count, total revenue, and average revenue per transaction. Data source: Transactions tab.",
+      "evt-attendance": "Total attendance across all events per month with first-time guests as secondary line. Data source: Events tab.",
+      "evt-breakdown": "Attendance for each event type in the selected period's latest month. Trend arrows show the 12-month rolling average change — comparing the recent half of available data against the prior half. Green = growing, Red = declining, 'New' = insufficient history.",
+      "evt-stacked": "Total attendance split by event type per month. Shows relative contribution of each event. Data source: Events tab.",
+      "evt-guest-sources": "How first-time guests reported finding GDREIA events. Data source: Events tab, 1st X Sources section.",
+      "evt-ftg-kpi": "Latest month's first-time guest count with trend. Guest Conversion = new members this month / first-time guests last month × 100.",
+      "evt-avg-visits": "Average number of events attended per unique visitor each month. Higher = more engaged attendee base. Data source: Events tab.",
+      "evt-prereg-rate": "Percentage of attendees who preregistered: (preregistered / attendance) × 100. Data source: Events tab.",
+      "evt-att-breakdown": "Segments each month's attendance into: Preregistered who showed up (green), No-shows who preregistered but didn't attend (red), and Walk-ins who attended without preregistering (blue). Note: No-show data currently tracked for Main Monthly and 3rd Wednesday meetings only.",
+      "act-pros": "Total PROS platform users and monthly new signups. Data source: Users tab.",
+      "act-social": "Facebook group members, Meetup members, and LinkedIn followers over time. Data source: Users tab.",
+      "act-fb-new": "New members joining the Facebook group each month. Data source: Users tab.",
+      "act-web-views": "Monthly page views on the GDREIA website. Data available from Aug 2024. Data source: Users tab.",
+      "act-web-users": "Unique visitors to the GDREIA website per month. Data source: Users tab.",
+      "act-bounce": "Percentage of visitors who leave after viewing only one page. Lower is better. Data source: Users tab.",
+      "act-traffic": "Breakdown of how visitors reach the website: Direct, Organic Search, Referral, and Social. Data source: Users tab.",
+      "act-quality": "Composite engagement score combining pages/visit (×20), engagement rate i.e. 100-bounce rate (×40), and organic traffic share (×40). Indexed to 100 at Aug 2024 baseline. Higher = better website engagement quality.",
+      "act-funnels": "Active users in three email automation funnels: New User, First-Time Guest, and New Member sequences. Data source: Users tab.",
+      "board-attendance": "Board meeting attendance count and percentage over time. Data source: Board tab.",
+      "board-ed": "Executive Director attendance at board and main meetings.",
+      "board-chairs": "Chairperson attendance at board and main meetings with heatmap of last 12 board meetings. Green = attended, red = absent, gray = N/A."
+    };
+
+    // ========== UTILITIES ==========
+    const PALETTE = ['#2563eb','#22c55e','#a855f7','#14b8a6','#ef4444','#f97316','#eab308','#ec4899','#6366f1','#06b6d4'];
+    const chartInstances = {};
+    function fmtNum(n) { return n == null ? 'N/A' : n.toLocaleString('en-US'); }
+    function fmtDollar(n) { return n == null ? 'N/A' : '$' + n.toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:0}); }
+    function fmtPct(n) { return n == null ? 'N/A' : n.toFixed(1) + '%'; }
+    function v(val) { return val == null ? 0 : val; }
+    function lastValid(arr, si, ei) { for (let i = ei; i >= si; i--) { if (arr[i] != null) return { val: arr[i], idx: i }; } return { val: null, idx: -1 }; }
+    function trendLabel(idx) { return idx > 0 ? 'vs ' + DATA.months[idx - 1] : ''; }
+    function trendHtml(current, prev, label, invertColor) {
+      if (current == null || prev == null) return '';
+      const diff = current - prev;
+      const pct = prev !== 0 ? ((diff / Math.abs(prev)) * 100).toFixed(1) : '0.0';
+      let color, arrow;
+      if (invertColor) { color = diff <= 0 ? 'text-success-600' : 'text-danger-600'; arrow = diff <= 0 ? 'trending-down' : 'trending-up'; }
+      else { color = diff >= 0 ? 'text-success-600' : 'text-danger-600'; arrow = diff >= 0 ? 'trending-up' : 'trending-down'; }
+      return `<span class="flex items-center gap-1 text-xs ${color}"><i data-lucide="${arrow}" class="w-3.5 h-3.5"></i>${diff >= 0 ? '+' : ''}${pct}% <span class="text-warm-400 ml-1">${label}</span></span>`;
+    }
+    const tooltipOpts = { backgroundColor:'#fff', titleColor:'#1f1915', bodyColor:'#3d3229', borderColor:'#ebe3d9', borderWidth:1, cornerRadius:12, padding:12, usePointStyle:true };
+    const gridOpts = { color:'rgba(212,196,176,0.3)' };
+    function baseOpts(extra) { return Object.assign({ responsive:true, maintainAspectRatio:false, plugins:{ tooltip:tooltipOpts, legend:{ labels:{ font:{ family:'Inter' }, usePointStyle:true, pointStyle:'circle' } }, datalabels:{ display:false } }, scales:{ x:{ grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y:{ grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } } } }, extra || {}); }
+    function makeChart(id, cfg) { const ctx = document.getElementById(id); if (!ctx) return null; if (chartInstances[id]) chartInstances[id].destroy(); chartInstances[id] = new Chart(ctx.getContext('2d'), cfg); return chartInstances[id]; }
+
+    // ========== EVENT TREND CALCULATION ==========
+    function calcEventTrend(eventData) {
+      const valid = eventData.map((val, i) => ({v: val, i})).filter(x => x.v != null && x.v > 0);
+      if (valid.length < 4) return null;
+      const midpoint = Math.floor(valid.length / 2);
+      const recent = valid.slice(midpoint);
+      const prior = valid.slice(0, midpoint);
+      const recentAvg = recent.reduce((a, b) => a + b.v, 0) / recent.length;
+      const priorAvg = prior.reduce((a, b) => a + b.v, 0) / prior.length;
+      if (priorAvg === 0) return null;
+      return ((recentAvg - priorAvg) / priorAvg * 100);
+    }
+
+    // ========== INFO TOOLTIP SYSTEM ==========
+    let openTooltip = null;
+    function closeAllTooltips() { if (openTooltip) { openTooltip.classList.remove('open'); openTooltip = null; } }
+
+    let _tip = null;
+    function setupInfoButtons() {
+      if (!_tip) {
+        _tip = document.createElement('div');
+        _tip.style.cssText = 'position:fixed;max-width:320px;background:#fff;border:1px solid #bfdbfe;border-left:4px solid #2563eb;border-radius:10px;padding:10px 14px;font-size:12px;color:#3d3229;line-height:1.6;box-shadow:0 4px 20px rgba(0,0,0,0.15);z-index:99999;display:none;pointer-events:none;';
+        document.body.appendChild(_tip);
+      }
+      document.querySelectorAll('.info-btn').forEach(btn => {
+        btn.removeEventListener('mouseenter', btn._tipEnter);
+        btn.removeEventListener('mouseleave', btn._tipLeave);
+        btn._tipEnter = function() {
+          const key = this.dataset.info;
+          _tip.textContent = INFO_TEXTS[key] || 'No description available.';
+          _tip.style.display = 'block';
+          const r = this.getBoundingClientRect();
+          let left = r.right + 10;
+          if (left + 330 > window.innerWidth) left = r.left - 330;
+          let top = r.top;
+          if (top + 150 > window.innerHeight) top = window.innerHeight - 160;
+          _tip.style.left = Math.max(4, left) + 'px';
+          _tip.style.top = Math.max(4, top) + 'px';
+        };
+        btn._tipLeave = function() { _tip.style.display = 'none'; };
+        btn.addEventListener('mouseenter', btn._tipEnter);
+        btn.addEventListener('mouseleave', btn._tipLeave);
+      });
+    }
+    document.addEventListener('click', function() { if(_tip) _tip.style.display='none'; });
+
+    // ========== CUSTOM RANGE PICKER ==========
+    function populateCustomRangeDropdowns() {
+      const fromSel = document.getElementById('custom-from');
+      const toSel = document.getElementById('custom-to');
+      fromSel.innerHTML = ''; toSel.innerHTML = '';
+      DATA.months.forEach((m, i) => {
+        fromSel.appendChild(Object.assign(document.createElement('option'), { value: i, textContent: m }));
+        toSel.appendChild(Object.assign(document.createElement('option'), { value: i, textContent: m }));
+      });
+      toSel.value = DATA.months.length - 1;
+    }
+    populateCustomRangeDropdowns();
+
+    // ========== PERIOD FILTER ==========
+    let periodStart = 0, periodEnd = DATA.months.length - 1;
+    function computePeriod(val) {
+      const len = DATA.months.length;
+      switch(val) {
+        case 'current': return [len - 1, len - 1];
+        case '3m': return [len - 3, len - 1];
+        case '6m': return [len - 6, len - 1];
+        case '12m': return [len - 12, len - 1];
+        case '2024': return [0, 11];
+        case '2025': return [12, 23];
+        case '2026ytd': return [24, len - 1];
+        case 'custom': return null;
+        default: return [0, len - 1];
+      }
+    }
+    function sliceArr(arr, si, ei) { return arr.slice(si, ei + 1); }
+    function sliceLabels(si, ei) { return sliceArr(DATA.months, si, ei); }
+    function includes2026() { return periodEnd >= 24; }
+
+    // ========== TAB SWITCHING ==========
+    let activeTab = 'overview';
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.toggle('bg-accent-600', b.dataset.tab === tab); b.classList.toggle('text-white', b.dataset.tab === tab); b.classList.toggle('bg-warm-100', b.dataset.tab !== tab); b.classList.toggle('text-warm-700', b.dataset.tab !== tab); });
+      document.querySelectorAll('.mobile-tab-btn').forEach(b => { b.classList.toggle('bg-accent-600', b.dataset.tab === tab); b.classList.toggle('text-white', b.dataset.tab === tab); b.classList.toggle('bg-warm-100', b.dataset.tab !== tab); b.classList.toggle('text-warm-700', b.dataset.tab !== tab); });
+      document.getElementById('mobile-menu').classList.add('hidden');
+      renderAll();
+    }
+
+    // ========== RENDER: OVERVIEW KPIs ==========
+    function renderOverviewKPIs() {
+      const si = periodStart, ei = periodEnd;
+      const m = DATA.members, t = DATA.transactions;
+      const lt = lastValid(m.total, si, ei), lv = lastValid(m.voting, si, ei), lven = lastValid(m.vendor, si, ei);
+      const revArr = sliceArr(t.revenue, si, ei);
+      const totalRev = revArr.reduce((a, b) => a + v(b), 0);
+      const latestRevIdx = ei;
+      const latestRevVal = t.revenue[latestRevIdx];
+      const prevRevVal = ei > 0 ? t.revenue[ei - 1] : null;
+      const retArr = sliceArr(m.annualRenewalRate, si, ei).filter(x => x != null);
+      const avgRetention = retArr.length > 0 ? retArr.reduce((a, b) => a + b, 0) / retArr.length : null;
+      const lret = lastValid(m.annualRenewalRate, si, ei);
+      const churnVal = avgRetention != null ? (100 - avgRetention) : null;
+      const prevChurn = lret.idx > 0 && m.annualRenewalRate[lret.idx - 1] != null ? (100 - m.annualRenewalRate[lret.idx - 1]) : null;
+      const currChurnForTrend = lret.val != null ? (100 - lret.val) : null;
+      const attArr = sliceArr(DATA.events.totalAttendance, si, ei).filter(x => x != null);
+      const avgAtt = attArr.length ? (attArr.reduce((a, b) => a + b, 0) / attArr.length) : null;
+      const kpis = [
+        { label:'Total Members', value: fmtNum(lt.val), trend: trendHtml(lt.val, lt.idx > 0 ? m.total[lt.idx-1] : null, trendLabel(lt.idx), false), tab:'membership', icon:'users', noNav:false },
+        { label:'Voting Members', value: fmtNum(lv.val), trend: trendHtml(lv.val, lv.idx > 0 ? m.voting[lv.idx-1] : null, trendLabel(lv.idx), false), tab:'membership', icon:'user-check', noNav:false },
+        { label:'Vendor Members', value: fmtNum(lven.val), trend: trendHtml(lven.val, lven.idx > 0 ? m.vendor[lven.idx-1] : null, trendLabel(lven.idx), false), tab:'', icon:'store', noNav:true },
+        { label:'Total Revenue', value: fmtDollar(totalRev), subtitle: si === ei ? '' : 'Period total', trend: trendHtml(latestRevVal, prevRevVal, trendLabel(latestRevIdx), false), tab:'revenue', icon:'dollar-sign', noNav:false },
+        { label:'Retention Rate', value: fmtPct(avgRetention), subtitle: si === ei ? 'Annual renewal rate' : 'Period avg annual renewal rate', trend: trendHtml(lret.val, lret.idx > 0 ? m.annualRenewalRate[lret.idx-1] : null, trendLabel(lret.idx), false), tab:'membership', icon:'refresh-cw', noNav:false },
+        { label:'Churn Rate', value: fmtPct(churnVal), subtitle: si === ei ? 'Inverse of annual renewal rate' : 'Period avg (inverse of retention)', trend: trendHtml(currChurnForTrend, prevChurn, trendLabel(lret.idx), true), tab:'membership', icon:'user-minus', noNav:false },
+        { label:'Avg Event Attendance', value: avgAtt != null ? Math.round(avgAtt).toLocaleString() : 'N/A', subtitle: si === ei ? '' : 'Period average', trend:'', tab:'events', icon:'calendar', noNav:false }
+      ];
+      const grid = document.getElementById('kpi-grid');
+      grid.innerHTML = `<div class="col-span-full flex justify-end"><button class="info-btn" data-info="kpi-cards">ⓘ</button></div>` + kpis.map(k => {
+        if (k.noNav) {
+          return `<div class="kpi-card no-hover bg-white rounded-2xl shadow-sm border border-warm-200 p-5">
+              <div class="flex items-center justify-between mb-2"><span class="text-xs uppercase tracking-wide text-warm-500">${k.label}</span><i data-lucide="${k.icon}" class="w-4 h-4 text-warm-400"></i></div>
+              <p class="text-3xl font-bold text-warm-900 mb-1">${k.value}</p>${k.subtitle ? `<p class="text-xs text-warm-400 mb-1">${k.subtitle}</p>` : ''}<div class="mt-1">${k.trend}</div></div>`;
+        }
+        return `<div class="kpi-card bg-white rounded-2xl shadow-sm border border-warm-200 p-5 cursor-pointer" data-navigate="${k.tab}">
+            <div class="flex items-center justify-between mb-2"><span class="text-xs uppercase tracking-wide text-warm-500">${k.label}</span><i data-lucide="${k.icon}" class="w-4 h-4 text-warm-400"></i></div>
+            <p class="text-3xl font-bold text-warm-900 mb-1">${k.value}</p>${k.subtitle ? `<p class="text-xs text-warm-400 mb-1">${k.subtitle}</p>` : ''}<div class="mt-1">${k.trend}</div>
+            <div class="flex items-center gap-1 mt-2 text-xs text-accent-600"><span>Details</span><i data-lucide="arrow-right" class="w-3 h-3"></i></div></div>`;
+      }).join('');
+      lucide.createIcons();
+      setupInfoButtons();
+      grid.querySelectorAll('[data-navigate]').forEach(card => { card.addEventListener('click', () => switchTab(card.dataset.navigate)); });
+    }
+
+    // ========== RENDER: OVERVIEW BUDGET ==========
+    function renderOverviewBudget() {
+      const section = document.getElementById('overview-budget-section');
+      if (!includes2026()) { section.classList.add('hidden'); return; }
+      section.classList.remove('hidden');
+      const t = DATA.transactions;
+      const b26start = Math.max(periodStart, 24), b26end = Math.min(periodEnd, DATA.months.length - 1);
+      const nMonths = b26end - b26start + 1;
+      if (nMonths <= 0) { section.classList.add('hidden'); return; }
+      const memAct = sliceArr(t.membershipRev, b26start, b26end).map(v);
+      const venAct = sliceArr(t.vendorRev, b26start, b26end).map(v);
+      const wsAct = sliceArr(t.workshopRev, b26start, b26end).map(v);
+      const totAct = sliceArr(t.revenue, b26start, b26end).map(v);
+      const progData = [
+        { label:'Memberships', ytd:memAct.reduce((a,b)=>a+b,0), budget:t.budgetMembership*nMonths, icon:'dollar-sign' },
+        { label:'Vendors', ytd:venAct.reduce((a,b)=>a+b,0), budget:t.budgetVendor*nMonths, icon:'dollar-sign' },
+        { label:'Workshops', ytd:wsAct.reduce((a,b)=>a+b,0), budget:t.budgetWorkshop*nMonths, icon:'dollar-sign' },
+        { label:'Total Revenue', ytd:totAct.reduce((a,b)=>a+b,0), budget:t.budgetTotal*nMonths, icon:'target' }
+      ];
+      document.getElementById('overview-budget-progress').innerHTML = progData.map(p => {
+        const pct = p.budget > 0 ? (p.ytd / p.budget * 100) : 0;
+        const color = pct >= 80 ? '#22c55e' : pct >= 50 ? '#eab308' : '#ef4444';
+        return `<div class="bg-warm-50 rounded-2xl border border-warm-200 p-4">
+          <div class="flex items-center justify-between mb-1"><p class="text-xs text-warm-500 uppercase tracking-wide">${p.label}</p><i data-lucide="${p.icon}" class="w-4 h-4 text-warm-400"></i></div>
+          <p class="text-lg font-bold text-warm-900">${fmtDollar(p.ytd)} <span class="text-sm font-normal text-warm-400">/ ${fmtDollar(Math.round(p.budget))}</span></p>
+          <div class="progress-bar-bg mt-2"><div class="progress-bar-fill" style="width:${Math.min(pct,100)}%;background:${color}"></div></div>
+          <p class="text-xs mt-1 font-semibold" style="color:${color}">${pct.toFixed(1)}% achieved</p></div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ========== RENDER: SEASONAL HEATMAP ==========
+    let seasonalMetric = 'revenue';
+    function renderSeasonalHeatmap() {
+      const pillContainer = document.getElementById('seasonal-pills');
+      const metrics = [{key:'revenue',label:'Revenue'},{key:'attendance',label:'Attendance'},{key:'newMembers',label:'New Members'}];
+      pillContainer.innerHTML = metrics.map(m => `<button class="seasonal-pill ${m.key===seasonalMetric?'active':'inactive'}" data-metric="${m.key}">${m.label}</button>`).join('');
+      pillContainer.querySelectorAll('.seasonal-pill').forEach(btn => {
+        btn.addEventListener('click', function(e) { e.stopPropagation(); seasonalMetric = this.dataset.metric; renderSeasonalHeatmap(); });
+      });
+      const monthLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const years = [2024, 2025, 2026];
+      const dataMap = {};
+      let allVals = [];
+      years.forEach(yr => {
+        dataMap[yr] = [];
+        for (let m = 0; m < 12; m++) {
+          const idx = (yr - 2024) * 12 + m;
+          let val = null;
+          if (idx < DATA.months.length) {
+            if (seasonalMetric === 'revenue') val = DATA.transactions.revenue[idx];
+            else if (seasonalMetric === 'attendance') val = DATA.events.totalAttendance[idx];
+            else val = DATA.members.newMembers[idx];
+          }
+          dataMap[yr].push(val);
+          if (val != null) allVals.push(val);
+        }
+      });
+      const minVal = Math.min(...allVals), maxVal = Math.max(...allVals);
+      function getCellColor(val) {
+        if (val == null) return '#f3f4f6';
+        const range = maxVal - minVal || 1;
+        const ratio = (val - minVal) / range;
+        if (ratio < 0.25) return '#dbeafe';
+        if (ratio < 0.5) return '#93c5fd';
+        if (ratio < 0.75) return '#60a5fa';
+        return '#2563eb';
+      }
+      function getTextColor(val) {
+        if (val == null) return '#9ca3af';
+        const range = maxVal - minVal || 1;
+        const ratio = (val - minVal) / range;
+        return ratio >= 0.5 ? '#fff' : '#1e3a5f';
+      }
+      function formatVal(val) {
+        if (val == null) return '—';
+        if (seasonalMetric === 'revenue') return '$' + Math.round(val).toLocaleString();
+        return val.toLocaleString();
+      }
+      let html = '<div class="overflow-x-auto"><table class="w-full text-xs" style="border-spacing:4px;border-collapse:separate"><thead><tr><th class="py-1 px-2 text-warm-600 font-semibold text-left">Year</th>';
+      monthLabels.forEach(m => { html += `<th class="py-1 px-1 text-warm-500 font-medium text-center">${m}</th>`; });
+      html += '</tr></thead><tbody>';
+      years.forEach(yr => {
+        html += `<tr><td class="py-1 px-2 font-semibold text-warm-800">${yr}</td>`;
+        dataMap[yr].forEach(val => {
+          html += `<td><div class="seasonal-cell" style="background:${getCellColor(val)};color:${getTextColor(val)}">${formatVal(val)}</div></td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      document.getElementById('seasonal-heatmap-grid').innerHTML = html;
+      setupInfoButtons();
+    }
+
+    // ========== RENDER: OVERVIEW CHARTS ==========
+    function renderOverviewCharts() {
+      const labels = sliceLabels(periodStart, periodEnd);
+      makeChart('overview-membership-chart', { type:'line', data:{ labels, datasets:[
+        { label:'Total Members', data:sliceArr(DATA.members.total, periodStart, periodEnd), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 },
+        { label:'NaREIA Average', data:sliceArr(DATA.members.naReiasAvg, periodStart, periodEnd), borderColor:PALETTE[4], borderDash:[6,4], tension:0.3, pointRadius:0, fill:false }
+      ]}, options:baseOpts() });
+      makeChart('overview-revenue-chart', { type:'line', data:{ labels, datasets:[
+        { label:'Revenue', data:sliceArr(DATA.transactions.revenue, periodStart, periodEnd), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 },
+        { label:'Prior Year', data:sliceArr(DATA.transactions.prevYearRev, periodStart, periodEnd), borderColor:PALETTE[5], borderDash:[6,4], tension:0.3, pointRadius:0, fill:false }
+      ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toLocaleString() } } } }) });
+    }
+
+    // ========== RENDER: MEMBERSHIP ==========
+    function renderMembership() {
+      const si = periodStart, ei = periodEnd;
+      const lt = lastValid(DATA.members.total, si, ei);
+      const idx = lt.idx;
+      if (idx >= 0) {
+        const vals = [v(DATA.members.for1monthly[idx]), v(DATA.members.for1annually[idx]), v(DATA.members.for2monthly[idx]), v(DATA.members.for2annually[idx]), v(DATA.members.vendor[idx]), v(DATA.members.totalOther[idx])];
+        const lbls = ['For 1 Monthly','For 1 Annually','For 2 Monthly','For 2 Annually','Vendor','Other (Board, Staff, etc.)'];
+        const total = vals.reduce((a,b)=>a+b,0);
+        makeChart('mem-doughnut', { type:'doughnut', data:{ labels:lbls, datasets:[{ data:vals, backgroundColor:PALETTE.slice(0,6), borderWidth:2, borderColor:'#fff' }] }, options:{ responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:{ display:false } } } });
+        document.getElementById('mem-doughnut-legend').innerHTML = lbls.map((l,i) => `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block flex-shrink-0" style="background:${PALETTE[i]}"></span><span class="flex-1">${l}</span><span class="font-semibold">${vals[i]}</span><span class="text-warm-400">(${total?((vals[i]/total)*100).toFixed(1):'0'}%)</span></div>`).join('');
+      }
+      const labels = sliceLabels(si, ei);
+      const mixLabels = labels;
+      const monthlyPct = [], annualPct = [], vendorPct = [], otherPct = [];
+      for (let i = si; i <= ei; i++) {
+        const mo = v(DATA.members.for1monthly[i]) + v(DATA.members.for2monthly[i]);
+        const an = v(DATA.members.for1annually[i]) + v(DATA.members.for2annually[i]);
+        const ve = v(DATA.members.vendor[i]);
+        const ot = v(DATA.members.totalOther[i]);
+        const tot = mo + an + ve + ot || 1;
+        monthlyPct.push((mo / tot * 100));
+        annualPct.push((an / tot * 100));
+        vendorPct.push((ve / tot * 100));
+        otherPct.push((ot / tot * 100));
+      }
+      makeChart('mem-mix-chart', { type:'line', data:{ labels:mixLabels, datasets:[
+        { label:'Monthly', data:monthlyPct, borderColor:'#f97316', backgroundColor:'rgba(249,115,22,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Annual', data:annualPct, borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Vendor', data:vendorPct, borderColor:'#14b8a6', backgroundColor:'rgba(20,184,166,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Other', data:otherPct, borderColor:'#a855f7', backgroundColor:'rgba(168,85,247,0.3)', fill:true, tension:0.3, pointRadius:0 }
+      ]}, options:baseOpts({ scales:{ x:{ stacked:true, grid:gridOpts }, y:{ stacked:true, grid:gridOpts, max:100, ticks:{ callback:v2 => v2+'%' } } } }) });
+      makeChart('mem-growth-chart', { type:'line', data:{ labels, datasets:[
+        { label:'Total', data:sliceArr(DATA.members.total, si, ei), borderColor:PALETTE[0], tension:0.3, pointRadius:2 },
+        { label:'Voting', data:sliceArr(DATA.members.voting, si, ei), borderColor:PALETTE[1], tension:0.3, pointRadius:2 },
+        { label:'Vendor', data:sliceArr(DATA.members.vendor, si, ei), borderColor:PALETTE[2], tension:0.3, pointRadius:2 },
+        { label:'NaREIA Avg', data:sliceArr(DATA.members.naReiasAvg, si, ei), borderColor:PALETTE[4], borderDash:[6,4], tension:0.3, pointRadius:0 }
+      ]}, options:baseOpts() });
+      makeChart('mem-new-expired', { type:'bar', data:{ labels, datasets:[
+        { label:'New Members', data:sliceArr(DATA.members.newMembers, si, ei), backgroundColor:'#22c55e' },
+        { label:'Expired', data:sliceArr(DATA.members.expired, si, ei), backgroundColor:'#ef4444' }
+      ]}, options:baseOpts() });
+      makeChart('mem-acquisition-funnel', { type:'bar', data:{ labels, datasets:[
+        { label:'New PROS Users', data:sliceArr(DATA.users.newProsUsers, si, ei).map(v), backgroundColor:PALETTE[0] },
+        { label:'First-Time Guests', data:sliceArr(DATA.events.firstTimeGuests, si, ei).map(v), backgroundColor:PALETTE[2] },
+        { label:'New Members', data:sliceArr(DATA.members.newMembers, si, ei).map(v), backgroundColor:PALETTE[1] }
+      ]}, options:baseOpts() });
+      const newMembersSlice = sliceArr(DATA.members.newMembers, si, ei).map(v);
+      const expiredSlice = sliceArr(DATA.members.expired, si, ei).map(v);
+      const barDatalabelsPlugin = { display:true, anchor:'end', align:'end', offset:2, font:{ family:'Inter', size:11, weight:600 }, formatter:function(value){ return value.toLocaleString('en-US'); } };
+      makeChart('mem-new-monthly', { type:'bar', data:{ labels, datasets:[{ label:'New Members', data:newMembersSlice, backgroundColor:'#22c55e' }] }, options:baseOpts({ plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:Object.assign({}, barDatalabelsPlugin, { color:'#16a34a' }) } }), plugins:[ChartDataLabels] });
+      const newCumulative = []; let cumNew = 0;
+      for (let i = 0; i < newMembersSlice.length; i++) { cumNew += newMembersSlice[i]; newCumulative.push(cumNew); }
+      makeChart('mem-new-cumulative', { type:'line', data:{ labels, datasets:[{ label:'Cumulative New Members', data:newCumulative, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.1)', fill:true, tension:0.3, pointRadius:3 }] }, options:baseOpts({ plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:{ display:false } } }) });
+      makeChart('mem-expired-monthly', { type:'bar', data:{ labels, datasets:[{ label:'Expired / Not Renewed', data:expiredSlice, backgroundColor:'#ef4444' }] }, options:baseOpts({ plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:Object.assign({}, barDatalabelsPlugin, { color:'#dc2626' }) } }), plugins:[ChartDataLabels] });
+      const expCumulative = []; let cumExp = 0;
+      for (let i = 0; i < expiredSlice.length; i++) { cumExp += expiredSlice[i]; expCumulative.push(cumExp); }
+      makeChart('mem-expired-cumulative', { type:'line', data:{ labels, datasets:[{ label:'Cumulative Expired', data:expCumulative, borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.1)', fill:true, tension:0.3, pointRadius:3 }] }, options:baseOpts({ plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:{ display:false } } }) });
+      makeChart('mem-retention', { type:'line', data:{ labels, datasets:[
+        { label:'Monthly Renewal Rate', data:sliceArr(DATA.members.monthlyRenewalRate, si, ei), borderColor:PALETTE[0], tension:0.3, pointRadius:2 },
+        { label:'Annual Renewal Rate', data:sliceArr(DATA.members.annualRenewalRate, si, ei), borderColor:PALETTE[3], tension:0.3, pointRadius:2 }
+      ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => v2+'%' } } } }) });
+      const ngData = sliceArr(DATA.members.netGrowth, si, ei);
+      makeChart('mem-net-growth', { type:'line', data:{ labels, datasets:[
+        { label:'Net Growth', data:ngData, borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:3 }
+      ]}, options:baseOpts({ plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:{ display:false } } }) });
+      const srcKeys = Object.keys(DATA.members.newMemberSources);
+      makeChart('mem-sources', { type:'bar', data:{ labels, datasets:srcKeys.map((k,i) => ({ label:k, data:sliceArr(DATA.members.newMemberSources[k], si, ei).map(v), backgroundColor:PALETTE[i%PALETTE.length], stack:'s' })) }, options:baseOpts({ scales:{ x:{ stacked:true, grid:gridOpts }, y:{ stacked:true, grid:gridOpts } } }) });
+      makeChart('mem-vendor-chart', { type:'line', data:{ labels, datasets:[{ label:'Vendor Members', data:sliceArr(DATA.members.vendor, si, ei), borderColor:PALETTE[2], backgroundColor:'rgba(168,85,247,0.1)', fill:true, tension:0.3, pointRadius:3 }] }, options:baseOpts() });
+      const channels = ['Member','Google','Facebook','Friend/Family','Other','Unknown'];
+      const guestTotals = [], memberTotals = [], convRates = [];
+      channels.forEach(ch => {
+        const gs = sliceArr(DATA.events.guestSources[ch] || [], si, ei).reduce((a,b) => a + v(b), 0);
+        const ms = sliceArr(DATA.members.newMemberSources[ch] || [], si, ei).reduce((a,b) => a + v(b), 0);
+        guestTotals.push(gs); memberTotals.push(ms);
+        convRates.push(gs > 0 ? (ms / gs * 100).toFixed(1) + '%' : 'N/A');
+      });
+      makeChart('mem-channel-chart', { type:'bar', data:{ labels:channels, datasets:[
+        { label:'First-Time Guests', data:guestTotals, backgroundColor:PALETTE[0] },
+        { label:'New Members', data:memberTotals, backgroundColor:PALETTE[1] }
+      ]}, options:baseOpts({ plugins:{ tooltip:{ ...tooltipOpts, callbacks:{ afterBody: function(ctx) { const i = ctx[0].dataIndex; return 'Conv. Rate: ' + convRates[i]; } } }, legend:{ labels:{ font:{ family:'Inter' }, usePointStyle:true, pointStyle:'circle' } }, datalabels:{ display:true, anchor:'end', align:'end', font:{ family:'Inter', size:10, weight:600 }, color:'#5c4c40', formatter:function(val, ctx) { if (ctx.datasetIndex === 1) return convRates[ctx.dataIndex]; return ''; } } }, scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts } } }), plugins:[ChartDataLabels] });
+      const webUsersSlice = sliceArr(DATA.users.webUsers, si, ei).filter(x => x != null);
+      const webSum = webUsersSlice.reduce((a,b) => a + v(b), 0);
+      const prosSum = sliceArr(DATA.users.newProsUsers, si, ei).reduce((a,b) => a + v(b), 0);
+      const ftgSum = sliceArr(DATA.events.firstTimeGuests, si, ei).reduce((a,b) => a + v(b), 0);
+      const nmSum = sliceArr(DATA.members.newMembers, si, ei).reduce((a,b) => a + v(b), 0);
+      const funnelLabels = ['Website Visitors','New PROS Signups','First-Time Guests','New Members'];
+      const funnelData = [webSum, prosSum, ftgSum, nmSum];
+      const funnelColors = ['#2563eb','#6366f1','#a855f7','#22c55e'];
+      const funnelConv = [];
+      for (let i = 0; i < funnelData.length - 1; i++) { funnelConv.push(funnelData[i] > 0 ? (funnelData[i+1] / funnelData[i] * 100).toFixed(1) + '%' : 'N/A'); }
+      funnelConv.push('');
+      makeChart('mem-full-funnel-chart', { type:'bar', data:{ labels:funnelLabels, datasets:[{ data:funnelData, backgroundColor:funnelColors, borderRadius:6 }] }, options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ tooltip:tooltipOpts, legend:{ display:false }, datalabels:{ display:true, anchor:'end', align:'end', font:{ family:'Inter', size:11, weight:600 }, color:'#3d3229', formatter:function(val, ctx) { const conv = funnelConv[ctx.dataIndex]; return val.toLocaleString() + (conv ? ' → ' + conv : ''); } } }, scales:{ x:{ grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y:{ grid:{ display:false }, ticks:{ font:{ family:'Inter', size:12, weight:600 } } } } }, plugins:[ChartDataLabels] });
+      setupInfoButtons();
+    }
+
+    // ========== RENDER: REVENUE ==========
+    function renderRevenue() {
+      const si = periodStart, ei = periodEnd, t = DATA.transactions;
+      const labels = sliceLabels(si, ei);
+      makeChart('rev-trend', { type:'line', data:{ labels, datasets:[
+        { label:'Revenue', data:sliceArr(t.revenue, si, ei), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 },
+        { label:'Prior Year', data:sliceArr(t.prevYearRev, si, ei), borderColor:PALETTE[5], borderDash:[6,4], tension:0.3, pointRadius:0, fill:false }
+      ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toLocaleString() } } } }) });
+      const catSeries = [
+        { label:'Membership', data:sliceArr(t.membershipRev, si, ei).map(v), backgroundColor:PALETTE[0], stack:'s' },
+        { label:'Vendor', data:sliceArr(t.vendorRev, si, ei).map(v), backgroundColor:PALETTE[1], stack:'s' },
+        { label:'Workshop', data:sliceArr(t.workshopRev, si, ei).map(v), backgroundColor:PALETTE[2], stack:'s' },
+        { label:'Door Fees', data:sliceArr(t.doorFees, si, ei).map(v), backgroundColor:PALETTE[3], stack:'s' },
+        { label:'All Parties', data:sliceArr(t.allParties, si, ei).map(v), backgroundColor:PALETTE[5], stack:'s' },
+        { label:'Credits', data:sliceArr(t.credits, si, ei).map(v), backgroundColor:PALETTE[4], stack:'s' }
+      ];
+      makeChart('rev-category', { type:'bar', data:{ labels, datasets:catSeries }, options:baseOpts({ scales:{ x:{ stacked:true, grid:gridOpts }, y:{ stacked:true, grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toLocaleString() } } } }) });
+      const budgetSection = document.getElementById('budget-section');
+      if (includes2026()) {
+        budgetSection.style.display = '';
+        const b26start = Math.max(si, 24), b26end = Math.min(ei, DATA.months.length - 1);
+        const bLabels = sliceLabels(b26start, b26end);
+        const nMonths = b26end - b26start + 1;
+        const totAct = sliceArr(t.revenue, b26start, b26end).map(v);
+        makeChart('rev-budget', { type:'bar', data:{ labels:bLabels, datasets:[
+          { label:'Actual Total', data:totAct, backgroundColor:PALETTE[0] },
+          { label:'Budget Total', data:Array(nMonths).fill(t.budgetTotal), backgroundColor:'rgba(37,99,235,0.2)', borderColor:PALETTE[0], borderWidth:1, borderDash:[4,4] }
+        ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toLocaleString() } } } }) });
+        const memAct = sliceArr(t.membershipRev, b26start, b26end).map(v);
+        const venAct = sliceArr(t.vendorRev, b26start, b26end).map(v);
+        const wsAct = sliceArr(t.workshopRev, b26start, b26end).map(v);
+        const progData = [
+          { label:'Memberships', ytd:memAct.reduce((a,b)=>a+b,0), budget:t.budgetMembership*nMonths },
+          { label:'Vendors', ytd:venAct.reduce((a,b)=>a+b,0), budget:t.budgetVendor*nMonths },
+          { label:'Workshops', ytd:wsAct.reduce((a,b)=>a+b,0), budget:t.budgetWorkshop*nMonths },
+          { label:'Total', ytd:totAct.reduce((a,b)=>a+b,0), budget:t.budgetTotal*nMonths }
+        ];
+        document.getElementById('budget-progress').innerHTML = progData.map(p => {
+          const pct = p.budget > 0 ? (p.ytd / p.budget * 100) : 0;
+          const color = pct >= 80 ? '#22c55e' : pct >= 50 ? '#eab308' : '#ef4444';
+          return `<div class="bg-white rounded-2xl shadow-sm border border-warm-200 p-4">
+            <p class="text-xs text-warm-500 uppercase tracking-wide mb-1">${p.label}</p>
+            <p class="text-lg font-bold text-warm-900">${fmtDollar(p.ytd)} <span class="text-sm font-normal text-warm-400">/ ${fmtDollar(Math.round(p.budget))}</span></p>
+            <div class="progress-bar-bg mt-2"><div class="progress-bar-fill" style="width:${Math.min(pct,100)}%;background:${color}"></div></div>
+            <p class="text-xs mt-1 font-semibold" style="color:${color}">${pct.toFixed(1)}% achieved</p></div>`;
+        }).join('');
+      } else { budgetSection.style.display = 'none'; }
+      const yoyLabels = [], yoyCurrent = [], yoyPrev = [];
+      for (let i = si; i <= ei; i++) { if (t.prevYearRev[i] != null && t.revenue[i] != null) { yoyLabels.push(DATA.months[i]); yoyCurrent.push(t.revenue[i]); yoyPrev.push(t.prevYearRev[i]); } }
+      makeChart('rev-yoy', { type:'bar', data:{ labels:yoyLabels, datasets:[
+        { label:'Current', data:yoyCurrent, backgroundColor:PALETTE[0] },
+        { label:'Prior Year', data:yoyPrev, backgroundColor:'rgba(37,99,235,0.25)' }
+      ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toLocaleString() } } } }) });
+      const lrbo = lastValid(t.reiaBucksOutstanding, si, ei);
+      const lrbl = lastValid(t.reiaBucksActiveLiability, si, ei);
+      document.getElementById('reia-outstanding').textContent = lrbo.val != null ? fmtNum(lrbo.val) : 'N/A';
+      document.getElementById('reia-liability').textContent = lrbl.val != null ? fmtNum(lrbl.val) : 'N/A';
+      makeChart('rev-reia-bucks', { type:'line', data:{ labels, datasets:[{ label:'Active Liability', data:sliceArr(t.reiaBucksActiveLiability, si, ei), borderColor:PALETTE[5], backgroundColor:'rgba(249,115,22,0.1)', fill:true, tension:0.3, pointRadius:2 }] }, options:baseOpts() });
+      const rpaData = [];
+      for (let i = si; i <= ei; i++) {
+        const rev = t.revenue[i]; const att = DATA.events.totalAttendance[i];
+        if (rev != null && att != null && att > 0) rpaData.push(parseFloat((rev / att).toFixed(2)));
+        else rpaData.push(null);
+      }
+      makeChart('rev-per-attendee-chart', { type:'line', data:{ labels, datasets:[{ label:'Revenue per Attendee', data:rpaData, borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:3, spanGaps:false }] }, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => '$'+v2.toFixed(0) } } } }) });
+      const liabSlice = sliceArr(t.reiaBucksActiveLiability, si, ei);
+      const outstandingSlice = sliceArr(t.reiaBucksOutstanding, si, ei);
+      const issuedSlice = sliceArr(t.newREIABucksIssued, si, ei);
+      const usedSlice = sliceArr(t.reiaBucksUsed, si, ei);
+      makeChart('rev-bucks-velocity-chart', { type:'bar', data:{ labels, datasets:[
+        { label:'New REIA Bucks Issued', data:issuedSlice, backgroundColor:'rgba(34,197,94,0.7)', yAxisID:'y', order:2 },
+        { label:'REIA Bucks Redeemed', data:usedSlice, backgroundColor:'rgba(239,68,68,0.7)', yAxisID:'y', order:2 },
+        { label:'Current Total Active Liability', data:liabSlice, type:'line', borderColor:PALETTE[5], fill:false, tension:0.3, pointRadius:2, yAxisID:'y1', order:1 }
+      ]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ tooltip:tooltipOpts, legend:{ labels:{ font:{ family:'Inter' }, usePointStyle:true, pointStyle:'circle' } }, datalabels:{ display:false } }, scales:{ x:{ grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y:{ position:'left', grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y1:{ position:'right', grid:{ drawOnChartArea:false }, ticks:{ font:{ family:'Inter', size:11 } } } } } });
+      const as = t.annualSummary;
+      document.getElementById('rev-annual-body').innerHTML = as.years.map((y,i) => `<tr class="border-b border-warm-100 hover:bg-warm-50"><td class="py-2 px-3 font-medium text-warm-800">${y}</td><td class="py-2 px-3 text-right text-warm-700">${fmtNum(as.transactions[i])}</td><td class="py-2 px-3 text-right text-warm-700">${fmtDollar(as.totalRev[i])}</td><td class="py-2 px-3 text-right text-warm-700">${fmtDollar(as.avgPerTransaction[i])}</td></tr>`).join('');
+      setupInfoButtons();
+    }
+
+    // ========== RENDER: EVENTS ==========
+    function renderEvents() {
+      const si = periodStart, ei = periodEnd, e = DATA.events;
+      const labels = sliceLabels(si, ei);
+      const lftg = lastValid(e.firstTimeGuests, si, ei);
+      const prevFtg = lftg.idx > 0 ? e.firstTimeGuests[lftg.idx - 1] : null;
+      document.getElementById('ftg-kpi').innerHTML = `<p class="text-xs uppercase tracking-wide text-warm-500 mb-1">First-Time Guests</p><p class="text-3xl font-bold text-warm-900">${fmtNum(lftg.val)}</p>${trendHtml(lftg.val, prevFtg, trendLabel(lftg.idx), false)}<button class="info-btn absolute top-3 right-3" data-info="evt-ftg-kpi">ⓘ</button>`;
+      const lnm = lastValid(DATA.members.newMembers, si, ei);
+      const prevFtgForConv = lnm.idx > 0 ? e.firstTimeGuests[lnm.idx - 1] : null;
+      const conv = prevFtgForConv && prevFtgForConv > 0 ? ((lnm.val / prevFtgForConv) * 100).toFixed(1) : 'N/A';
+      document.getElementById('guest-conv-kpi').innerHTML = `<p class="text-xs uppercase tracking-wide text-warm-500 mb-1">Guest-to-Member Conversion</p><p class="text-3xl font-bold text-warm-900">${conv !== 'N/A' ? conv + '%' : conv}</p><p class="text-xs text-warm-400 mt-1">New members / prior month guests</p><button class="info-btn absolute top-3 right-3" data-info="evt-ftg-kpi">ⓘ</button>`;
+      const latt = lastValid(e.totalAttendance, si, ei);
+      const lpre = lastValid(e.totalPreregistered, si, ei);
+      const preregPct = latt.val && lpre.val ? ((lpre.val / latt.val) * 100).toFixed(1) : 'N/A';
+      document.getElementById('prereg-kpi').innerHTML = `<p class="text-xs uppercase tracking-wide text-warm-500 mb-1">Preregistration Rate</p><p class="text-3xl font-bold text-warm-900">${preregPct !== 'N/A' ? preregPct + '%' : preregPct}</p><p class="text-xs text-warm-400 mt-1">${fmtNum(lpre.val)} of ${fmtNum(latt.val)} preregistered</p><button class="info-btn absolute top-3 right-3" data-info="evt-prereg-rate">ⓘ</button>`;
+      makeChart('evt-attendance', { type:'line', data:{ labels, datasets:[
+        { label:'Total Attendance', data:sliceArr(e.totalAttendance, si, ei), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 },
+        { label:'First-Time Guests', data:sliceArr(e.firstTimeGuests, si, ei), borderColor:PALETTE[1], tension:0.3, pointRadius:2, fill:false }
+      ]}, options:baseOpts() });
+      const evtKeys = Object.keys(e.perEvent);
+      makeChart('evt-per-event', { type:'bar', data:{ labels, datasets:evtKeys.map((k,i) => ({ label:k, data:sliceArr(e.perEvent[k], si, ei).map(v), backgroundColor:PALETTE[i%PALETTE.length], stack:'s' })) }, options:baseOpts({ scales:{ x:{ stacked:true, grid:gridOpts }, y:{ stacked:true, grid:gridOpts } } }) });
+      const ltIdx = lastValid(e.totalAttendance, si, ei).idx;
+      document.getElementById('evt-breakdown-title').textContent = 'Per-Event Breakdown — ' + (ltIdx >= 0 ? DATA.months[ltIdx] : 'N/A');
+      const eCards = [];
+      if (ltIdx >= 0) {
+        Object.entries(e.perEvent).forEach(([name, arr]) => {
+          const val = arr[ltIdx];
+          if (val != null && val > 0) {
+            const trend = calcEventTrend(arr);
+            eCards.push({ name, val, trend });
+          }
+        });
+      }
+      document.getElementById('evt-breakdown-cards').innerHTML = eCards.length ? eCards.map(c => {
+        let trendHtmlStr = '';
+        if (c.trend === null) { trendHtmlStr = '<span class="text-xs font-semibold text-accent-600 bg-accent-50 px-2 py-0.5 rounded-full">New</span>'; }
+        else if (c.trend >= 0) { trendHtmlStr = `<i data-lucide="trending-up" class="w-3 h-3 text-green-600"></i><span class="text-xs font-semibold text-green-600">+${c.trend.toFixed(1)}%</span>`; }
+        else { trendHtmlStr = `<i data-lucide="trending-down" class="w-3 h-3 text-red-600"></i><span class="text-xs font-semibold text-red-600">${c.trend.toFixed(1)}%</span>`; }
+        return `<div class="bg-warm-50 rounded-xl p-4 text-center"><p class="text-xs text-warm-500 font-medium mb-1">${c.name}</p><p class="text-2xl font-bold text-warm-900">${c.val}</p><div class="flex items-center justify-center gap-1 mt-1">${trendHtmlStr}</div><p class="text-[10px] text-warm-400 mt-0.5">12-mo rolling trend</p></div>`;
+      }).join('') : '<p class="text-warm-400 text-sm col-span-full">No event data for this period.</p>';
+      lucide.createIcons();
+      const gsKeys = Object.keys(e.guestSources);
+      makeChart('evt-guest-sources', { type:'bar', data:{ labels, datasets:gsKeys.map((k,i) => ({ label:k, data:sliceArr(e.guestSources[k], si, ei).map(v), backgroundColor:PALETTE[i%PALETTE.length], stack:'s' })) }, options:baseOpts({ scales:{ x:{ stacked:true, grid:gridOpts }, y:{ stacked:true, grid:gridOpts } } }) });
+      makeChart('evt-avg-visits', { type:'line', data:{ labels, datasets:[{ label:'Avg Visits/Visitor', data:sliceArr(e.avgVisitsPerVisitor, si, ei), borderColor:PALETTE[3], tension:0.3, pointRadius:3, fill:false }] }, options:baseOpts() });
+      const preregRateData = [];
+      for (let i = si; i <= ei; i++) { const att = e.totalAttendance[i], pre = e.totalPreregistered[i]; preregRateData.push(att && pre ? ((pre / att) * 100) : null); }
+      makeChart('evt-prereg-rate', { type:'line', data:{ labels, datasets:[{ label:'Preregistration Rate %', data:preregRateData, borderColor:PALETTE[8], backgroundColor:'rgba(99,102,241,0.1)', fill:true, tension:0.3, pointRadius:2 }] }, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => v2.toFixed(0)+'%' } } } }) });
+      const showedUp = [], noShows = [], walkIns = [];
+      for (let i = si; i <= ei; i++) {
+        const totalNS = v(e.mainNoShows[i]) + v(e.thirdWedNoShows[i]);
+        const prereg = v(e.totalPreregistered[i]);
+        const att = v(e.totalAttendance[i]);
+        const showed = Math.max(0, prereg - totalNS);
+        const walkin = Math.max(0, att - showed);
+        showedUp.push(showed); noShows.push(totalNS); walkIns.push(walkin);
+      }
+      const noShowRate = [];
+      for (let i = si; i <= ei; i++) {
+        const totalNS = v(e.mainNoShows[i]) + v(e.thirdWedNoShows[i]);
+        const prereg = v(e.totalPreregistered[i]);
+        noShowRate.push(prereg > 0 ? (totalNS / prereg * 100) : null);
+      }
+      makeChart('evt-att-breakdown-chart', { type:'bar', data:{ labels, datasets:[
+        { label:'Showed Up (Preregistered)', data:showedUp, backgroundColor:'rgba(34,197,94,0.7)', stack:'s', order:2 },
+        { label:'No Shows', data:noShows, backgroundColor:'rgba(239,68,68,0.7)', stack:'s', order:2 },
+        { label:'Walk-ins', data:walkIns, backgroundColor:'rgba(37,99,235,0.7)', stack:'s', order:2 },
+        { label:'No-Show Rate %', data:noShowRate, type:'line', borderColor:'#dc2626', borderDash:[4,4], fill:false, tension:0.3, pointRadius:2, yAxisID:'y1', order:1 }
+      ]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ tooltip:tooltipOpts, legend:{ labels:{ font:{ family:'Inter' }, usePointStyle:true, pointStyle:'circle' } }, datalabels:{ display:false } }, scales:{ x:{ stacked:true, grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y:{ stacked:true, position:'left', grid:gridOpts, ticks:{ font:{ family:'Inter', size:11 } } }, y1:{ position:'right', grid:{ drawOnChartArea:false }, min:0, ticks:{ callback:v2 => v2.toFixed(0)+'%', font:{ family:'Inter', size:11 } } } } } });
+      setupInfoButtons();
+    }
+
+    // ========== RENDER: ACTIVITY ==========
+    function renderActivity() {
+      const si = periodStart, ei = periodEnd, u = DATA.users;
+      const labels = sliceLabels(si, ei);
+      const lpw = lastValid(u.prosWebsites, si, ei);
+      const lpp = lastValid(u.prosPremium, si, ei);
+      document.getElementById('pros-websites').textContent = fmtNum(lpw.val);
+      document.getElementById('pros-premium').textContent = fmtNum(lpp.val);
+      makeChart('act-pros-total', { type:'line', data:{ labels, datasets:[{ label:'Total PROS Users', data:sliceArr(u.totalProsUsers, si, ei), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 }] }, options:baseOpts() });
+      makeChart('act-pros-new', { type:'bar', data:{ labels, datasets:[{ label:'New PROS Users', data:sliceArr(u.newProsUsers, si, ei), backgroundColor:PALETTE[1] }] }, options:baseOpts() });
+      const lfbf = lastValid(u.fbFollowers, si, ei);
+      const lfbl = lastValid(u.fbPageLikes, si, ei);
+      document.getElementById('act-fb-followers').textContent = fmtNum(lfbf.val);
+      document.getElementById('act-fb-likes').textContent = fmtNum(lfbl.val);
+      makeChart('act-social', { type:'line', data:{ labels, datasets:[
+        { label:'FB Group', data:sliceArr(u.fbGroupTotal, si, ei), borderColor:PALETTE[0], tension:0.3, pointRadius:2 },
+        { label:'Meetup', data:sliceArr(u.meetupMembers, si, ei), borderColor:PALETTE[1], tension:0.3, pointRadius:2 },
+        { label:'LinkedIn', data:sliceArr(u.linkedinFollowers, si, ei), borderColor:PALETTE[2], tension:0.3, pointRadius:2 }
+      ]}, options:baseOpts() });
+      makeChart('act-fb-new', { type:'bar', data:{ labels, datasets:[{ label:'FB New Members', data:sliceArr(u.fbNewMembers, si, ei), backgroundColor:PALETTE[0] }] }, options:baseOpts() });
+      makeChart('act-web-views', { type:'line', data:{ labels, datasets:[{ label:'Page Views', data:sliceArr(u.webViews, si, ei), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:2 }] }, options:baseOpts() });
+      makeChart('act-web-users', { type:'line', data:{ labels, datasets:[{ label:'Users', data:sliceArr(u.webUsers, si, ei), borderColor:PALETTE[1], backgroundColor:'rgba(34,197,94,0.1)', fill:true, tension:0.3, pointRadius:2 }] }, options:baseOpts() });
+      makeChart('act-bounce', { type:'line', data:{ labels, datasets:[{ label:'Bounce Rate %', data:sliceArr(u.bounceRate, si, ei), borderColor:PALETTE[4], tension:0.3, pointRadius:2 }] }, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ grid:gridOpts, ticks:{ callback:v2 => v2+'%' } } } }) });
+      makeChart('act-traffic', { type:'line', data:{ labels, datasets:[
+        { label:'Direct', data:sliceArr(u.trafficDirect, si, ei), borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Organic', data:sliceArr(u.trafficOrganic, si, ei), borderColor:PALETTE[1], backgroundColor:'rgba(34,197,94,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Referral', data:sliceArr(u.trafficReferral, si, ei), borderColor:PALETTE[2], backgroundColor:'rgba(168,85,247,0.3)', fill:true, tension:0.3, pointRadius:0 },
+        { label:'Social', data:sliceArr(u.trafficSocial, si, ei), borderColor:PALETTE[5], backgroundColor:'rgba(249,115,22,0.3)', fill:true, tension:0.3, pointRadius:0 }
+      ]}, options:baseOpts({ scales:{ x:{ grid:gridOpts }, y:{ stacked:true, grid:gridOpts, ticks:{ callback:v2 => v2+'%' } } } }) });
+      const qLabels = [], qData = [];
+      let baseline = null;
+      for (let i = si; i <= ei; i++) {
+        if (u.webViews[i] == null || u.webUsers[i] == null || u.bounceRate[i] == null || u.trafficOrganic[i] == null) { qLabels.push(DATA.months[i]); qData.push(null); continue; }
+        const ppv = u.webUsers[i] > 0 ? u.webViews[i] / u.webUsers[i] : 0;
+        const eng = (100 - u.bounceRate[i]) / 100;
+        const org = u.trafficOrganic[i] / 100;
+        const raw = (ppv * 20) + (eng * 40) + (org * 40);
+        if (baseline === null) baseline = raw;
+        const indexed = baseline > 0 ? (raw / baseline * 100) : 100;
+        qLabels.push(DATA.months[i]); qData.push(parseFloat(indexed.toFixed(1)));
+      }
+      const refLine = qData.map(() => 100);
+      makeChart('act-quality-chart', { type:'line', data:{ labels:qLabels, datasets:[
+        { label:'Quality Index', data:qData, borderColor:PALETTE[0], backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.3, pointRadius:3, spanGaps:false },
+        { label:'Baseline (100)', data:refLine, borderColor:'#b8a08a', borderDash:[6,4], pointRadius:0, fill:false }
+      ]}, options:baseOpts() });
+      makeChart('act-funnels', { type:'line', data:{ labels, datasets:[
+        { label:'New User Active', data:sliceArr(u.newUserActiveFunnel, si, ei), borderColor:PALETTE[0], tension:0.3, pointRadius:2 },
+        { label:'First-Time Guest', data:sliceArr(u.firstTimeGuestFunnel, si, ei), borderColor:PALETTE[1], tension:0.3, pointRadius:2 },
+        { label:'New Member', data:sliceArr(u.newMemberFunnel, si, ei), borderColor:PALETTE[2], tension:0.3, pointRadius:2 }
+      ]}, options:baseOpts() });
+      setupInfoButtons();
+    }
+
+    // ========== RENDER: BOARD ==========
+    function pctBadge(val) {
+      if (val == null) return '<span class="pct-badge pct-gray">New</span>';
+      if (val >= 80) return `<span class="pct-badge pct-green">${val}%</span>`;
+      if (val >= 50) return `<span class="pct-badge pct-yellow">${val}%</span>`;
+      return `<span class="pct-badge pct-red">${val}%</span>`;
+    }
+    function calcMainPct(mainArr) {
+      const valid = mainArr.filter(x => x !== null && x !== undefined);
+      if (valid.length === 0) return null;
+      return Math.round((valid.filter(x => x === 1).length / valid.length) * 100);
+    }
+    function heatmapDots(boardArr) {
+      const last12 = boardArr.slice(-12);
+      return '<div class="flex gap-1 items-center flex-wrap">' + last12.map(v => {
+        if (v === 1) return '<span class="heatmap-dot attended" title="Attended"></span>';
+        if (v === 0) return '<span class="heatmap-dot absent" title="Absent"></span>';
+        return '<span class="heatmap-dot na" title="N/A"></span>';
+      }).join('') + '</div>';
+    }
+    function renderBoard() {
+      const totalMeetings = BOARD.meetingDates.length;
+      const lastIdx = totalMeetings - 1;
+      const lastAttended = BOARD.totalAttended[lastIdx];
+      const lastPct = BOARD.totalPct[lastIdx];
+      const lastDate = BOARD.meetingDates[lastIdx];
+      const numChairs = Object.keys(BOARD.chairpersons).length;
+      const numED = Object.keys(BOARD.execDirector).length;
+      document.getElementById('board-kpi-grid').innerHTML = [
+        { label:'Total Board Meetings', value:totalMeetings, icon:'hash', sub:'Oct 2023 – Apr 2026' },
+        { label:'Latest Meeting', value:`${lastAttended} attended (${lastPct}%)`, icon:'calendar-check', sub:lastDate },
+        { label:'Directors', value:'10', icon:'users', sub:'Voting board members' },
+        { label:'Chairpersons', value:numChairs, icon:'award', sub:'Committee chairs' },
+        { label:'Executive Director', value:numED, icon:'briefcase', sub:'Hired staff' },
+      ].map(k => `<div class="kpi-card no-hover bg-white rounded-2xl shadow-sm border border-warm-200 p-5">
+        <div class="flex items-center justify-between mb-2"><span class="text-xs uppercase tracking-wide text-warm-500">${k.label}</span><i data-lucide="${k.icon}" class="w-4 h-4 text-warm-400"></i></div>
+        <p class="text-2xl md:text-3xl font-bold text-warm-900 mb-1">${k.value}</p>
+        <p class="text-xs text-warm-400">${k.sub}</p></div>`).join('');
+      const chartLabels = [], chartPct = [], chartAtt = [];
+      BOARD.meetingDates.forEach((d, i) => {
+        if (BOARD.totalPct[i] != null) { chartLabels.push(d); chartPct.push(BOARD.totalPct[i]); chartAtt.push(BOARD.totalAttended[i]); }
+      });
+      makeChart('board-attendance-chart', { type:'bar', data:{ labels:chartLabels, datasets:[
+        { label:'Attended', data:chartAtt, backgroundColor:'rgba(37,99,235,0.7)', yAxisID:'y', order:2 },
+        { label:'Attendance %', data:chartPct, type:'line', borderColor:PALETTE[1], fill:false, tension:0.3, pointRadius:3, yAxisID:'y1', order:1 }
+      ]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ tooltip:tooltipOpts, legend:{ labels:{ font:{ family:'Inter' }, usePointStyle:true, pointStyle:'circle' } }, datalabels:{ display:false } }, scales:{ x:{ grid:gridOpts, ticks:{ font:{ family:'Inter', size:10 }, maxRotation:60 } }, y:{ position:'left', grid:gridOpts, title:{ display:true, text:'# Attended', font:{ family:'Inter', size:11 } }, ticks:{ font:{ family:'Inter', size:11 } } }, y1:{ position:'right', grid:{ drawOnChartArea:false }, min:0, max:100, title:{ display:true, text:'%', font:{ family:'Inter', size:11 } }, ticks:{ callback:v2 => v2+'%', font:{ family:'Inter', size:11 } } } } } });
+      const ed = BOARD.execDirector["Kimberly Weiss"];
+      const edMainPct = calcMainPct(ed.main);
+      document.getElementById('board-ed-card').innerHTML = `
+        <div class="flex-1">
+          <p class="text-lg font-bold text-warm-900">Kimberly Weiss</p>
+          <p class="text-xs text-warm-400 mb-3">Hired 11/1/23</p>
+          <div class="flex gap-3 flex-wrap">
+            <div class="bg-warm-50 rounded-xl px-4 py-3"><p class="text-xs text-warm-500 mb-1">Board Attendance</p>${pctBadge(ed.pct)}</div>
+            <div class="bg-warm-50 rounded-xl px-4 py-3"><p class="text-xs text-warm-500 mb-1">Main Meeting</p>${pctBadge(edMainPct)}</div>
+          </div>
+        </div>
+        <div class="flex-shrink-0"><p class="text-xs text-warm-500 mb-1">Last 12 Board Meetings</p>${heatmapDots(ed.board)}</div>`;
+      document.getElementById('board-chairs-body').innerHTML = Object.entries(BOARD.chairpersons).map(([name, d]) => {
+        const mainPct = calcMainPct(d.main);
+        return `<tr class="border-b border-warm-100">
+          <td class="py-3 px-3 font-medium text-warm-800">${name}</td>
+          <td class="py-3 px-3 text-warm-600 text-sm">${d.termEnd || '—'}</td>
+          <td class="py-3 px-3 text-center">${pctBadge(d.pct)}</td>
+          <td class="py-3 px-3 text-center">${pctBadge(mainPct)}</td>
+          <td class="py-3 px-3">${heatmapDots(d.board)}</td></tr>`;
+      }).join('');
+      lucide.createIcons();
+      setupInfoButtons();
+    }
+
+    // ========== RENDER ALL ==========
+    function renderAll() {
+      if (activeTab === 'overview') { renderOverviewKPIs(); renderOverviewBudget(); renderSeasonalHeatmap(); renderOverviewCharts(); }
+      else if (activeTab === 'membership') { renderMembership(); }
+      else if (activeTab === 'revenue') { renderRevenue(); }
+      else if (activeTab === 'events') { renderEvents(); }
+      else if (activeTab === 'activity') { renderActivity(); }
+      else if (activeTab === 'board') { renderBoard(); }
+      setupInfoButtons();
+    }
+
+    // ========== PERSISTENCE ==========
+    async function savePrefs() {
+      if (window.AppSDK) {
+        try {
+          await AppSDK.upsert('settings', 'dashboard-prefs', {
+            activeTab, periodStart, periodEnd,
+            timePeriodValue: document.getElementById('time-period').value,
+            customFrom: document.getElementById('custom-from').value,
+            customTo: document.getElementById('custom-to').value
+          });
+        } catch(e) {}
+      }
+    }
+    async function loadPrefs() {
+      if (window.AppSDK) {
+        try {
+          const doc = await AppSDK.get('settings', 'dashboard-prefs');
+          if (doc && doc.data) {
+            const d = doc.data;
+            if (d.timePeriodValue) {
+              document.getElementById('time-period').value = d.timePeriodValue;
+              if (d.timePeriodValue === 'custom') {
+                document.getElementById('custom-from').value = d.customFrom || 0;
+                document.getElementById('custom-to').value = d.customTo || DATA.months.length - 1;
+                document.getElementById('custom-range-container').classList.remove('hidden');
+                periodStart = parseInt(d.customFrom || 0);
+                periodEnd = parseInt(d.customTo || DATA.months.length - 1);
+              } else {
+                const result = computePeriod(d.timePeriodValue);
+                if (result) { periodStart = result[0]; periodEnd = result[1]; }
+              }
+            }
+            if (d.activeTab) { switchTab(d.activeTab); return; }
+          }
+        } catch(e) {}
+      }
+      renderAll();
+    }
+
+    // ========== EVENT LISTENERS ==========
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => { switchTab(btn.dataset.tab); savePrefs(); }));
+    document.querySelectorAll('.mobile-tab-btn').forEach(btn => btn.addEventListener('click', () => { switchTab(btn.dataset.tab); savePrefs(); }));
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => document.getElementById('mobile-menu').classList.remove('hidden'));
+    document.getElementById('mobile-menu-close').addEventListener('click', () => document.getElementById('mobile-menu').classList.add('hidden'));
+
+    document.getElementById('time-period').addEventListener('change', function() {
+      const val = this.value;
+      const customContainer = document.getElementById('custom-range-container');
+      if (val === 'custom') { customContainer.classList.remove('hidden'); return; }
+      customContainer.classList.add('hidden');
+      const result = computePeriod(val);
+      if (result) { periodStart = result[0]; periodEnd = result[1]; renderAll(); savePrefs(); }
+    });
+
+    document.getElementById('custom-apply-btn').addEventListener('click', function() {
+      const fromVal = parseInt(document.getElementById('custom-from').value);
+      const toVal = parseInt(document.getElementById('custom-to').value);
+      if (fromVal > toVal) { periodStart = toVal; periodEnd = fromVal; }
+      else { periodStart = fromVal; periodEnd = toVal; }
+      renderAll(); savePrefs();
+    });
+
+    // ===== PDF EXPORT — direct DOM capture via html2canvas + jsPDF =====
+    function showPDFOverlay(msg) {
+      var ov = document.getElementById('_pdf_ov');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = '_pdf_ov';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;';
+        ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:28px 36px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.2);"><div style="width:40px;height:40px;border:4px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:_sp 0.8s linear infinite;margin:0 auto 14px;"></div><div id="_pdf_msg" style="font-weight:600;color:#1e3a5f;font-size:14px;"></div><div style="color:#9c8370;font-size:12px;margin-top:4px;">Please wait...</div></div>';
+        var st = document.createElement('style');
+        st.textContent = '@keyframes _sp{to{transform:rotate(360deg)}}';
+        document.head.appendChild(st);
+        document.body.appendChild(ov);
+      }
+      document.getElementById('_pdf_msg').textContent = msg;
+      ov.style.display = 'flex';
+    }
+    function hidePDFOverlay() {
+      var ov = document.getElementById('_pdf_ov');
+      if (ov) ov.style.display = 'none';
+    }
+
+    // ── Capture one section element into jsPDF (adds pages automatically) ──
+    function captureSectionToPDF(pdf, sectionEl, label, isFirst, onDone) {
+      window.scrollTo(0, 0);
+      sectionEl.style.display = 'block';
+      sectionEl.style.visibility = 'visible';
+      showPDFOverlay('Exporting: ' + label + '...');
+      // Small settle time for layout
+      setTimeout(function() {
+        var w = Math.max(sectionEl.scrollWidth, sectionEl.offsetWidth, 900);
+        var h = Math.max(sectionEl.scrollHeight, sectionEl.offsetHeight, 400);
+        html2canvas(sectionEl, {
+          scale: 1,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#faf8f5',
+          logging: false,
+          scrollX: 0,
+          scrollY: 0,
+          width: w,
+          height: h,
+          windowWidth: w,
+          windowHeight: h
+        }).then(function(canvas) {
+          var PW = 297, PH = 210;
+          var ratio = canvas.width / PW;
+          var pageH = PH * ratio;
+          var pages = Math.ceil(canvas.height / pageH);
+          for (var i = 0; i < pages; i++) {
+            if (!isFirst || i > 0) pdf.addPage();
+            isFirst = false;
+            var sc = document.createElement('canvas');
+            sc.width = canvas.width;
+            sc.height = Math.min(pageH, canvas.height - i * pageH);
+            if (sc.height <= 0) break;
+            sc.getContext('2d').drawImage(canvas, 0, i * pageH, canvas.width, sc.height, 0, 0, canvas.width, sc.height);
+            pdf.addImage(sc.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, PW, sc.height / ratio);
+          }
+          onDone(null);
+        }).catch(function(err) { onDone(err); });
+      }, 350);
+    }
+
+    function doExportPDF(filename, scope) {
+      showPDFOverlay('Preparing export...');
+      var origScroll = window.scrollY;
+
+      // 1. Snapshot all visible canvases → images (so html2canvas sees them)
+      var snaps = [];
+      document.querySelectorAll('canvas').forEach(function(cv) {
+        if (cv.offsetWidth === 0 && cv.offsetHeight === 0) return;
+        try {
+          var img = document.createElement('img');
+          img.src = cv.toDataURL('image/png');
+          img.style.width = cv.offsetWidth + 'px';
+          img.style.height = cv.offsetHeight + 'px';
+          img.style.display = 'block';
+          cv.parentNode.insertBefore(img, cv);
+          cv.style.display = 'none';
+          snaps.push({ cv: cv, img: img });
+        } catch(e) {}
+      });
+
+      // 2. Hide UI chrome
+      var hidden = [];
+      ['print-btn','print-modal','report-btn','report-modal','mobile-menu',
+       'mobile-menu-btn','time-period','custom-range-container','_pdf_ov'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && id !== '_pdf_ov') { hidden.push({ el: el, d: el.style.display }); el.style.display = 'none'; }
+      });
+      document.querySelectorAll('.info-btn, nav .tab-btn-wrapper, #desktop-tabs, #mobile-tabs').forEach(function(el) {
+        hidden.push({ el: el, d: el.style.display }); el.style.display = 'none';
+      });
+
+      function restore() {
+        snaps.forEach(function(s) { s.cv.style.display = ''; s.img.remove(); });
+        hidden.forEach(function(h) { h.el.style.display = h.d || ''; });
+        window.scrollTo(0, origScroll);
+        hidePDFOverlay();
+      }
+
+      // 3. Determine which sections to export
+      var allTabIds = ['tab-overview','tab-membership','tab-revenue','tab-events','tab-activity','tab-board'];
+      var allTabLabels = ['Overview','Membership','Revenue','Events','Activity','Board'];
+      var sectionsToExport = [];
+
+      if (scope === 'all') {
+        // Render all tabs first
+        renderOverviewKPIs(); renderOverviewBudget(); renderSeasonalHeatmap(); renderOverviewCharts();
+        renderMembership(); renderRevenue(); renderEvents(); renderActivity(); renderBoard();
+        allTabIds.forEach(function(id, i) {
+          var el = document.getElementById(id);
+          if (el) sectionsToExport.push({ el: el, label: allTabLabels[i], wasActive: el.classList.contains('active') });
+        });
+      } else {
+        // Just the currently active tab
+        var activeEl = document.querySelector('.tab-section.active');
+        if (!activeEl) activeEl = document.getElementById('tab-overview');
+        var tabName = activeEl ? (activeEl.id || 'tab').replace('tab-','') : 'Dashboard';
+        tabName = tabName.charAt(0).toUpperCase() + tabName.slice(1);
+        sectionsToExport.push({ el: activeEl, label: tabName, wasActive: true });
+      }
+
+      setTimeout(function() {
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        var idx = 0;
+
+        function captureNext() {
+          if (idx >= sectionsToExport.length) {
+            // Done — save
+            showPDFOverlay('Saving PDF...');
+            setTimeout(function() {
+              pdf.save(filename || 'GDREIA_Dashboard.pdf');
+              // Restore tab visibility
+              if (scope === 'all') {
+                allTabIds.forEach(function(id) {
+                  var el = document.getElementById(id);
+                  if (el) el.style.display = '';
+                });
+                document.querySelectorAll('.tab-section').forEach(function(s) { s.classList.remove('active'); });
+                var at = document.getElementById('tab-' + activeTab);
+                if (at) at.classList.add('active');
+              }
+              restore();
+            }, 200);
+            return;
+          }
+          var item = sectionsToExport[idx];
+          idx++;
+          // Make section visible for capture
+          item.el.style.display = 'block';
+          captureSectionToPDF(pdf, item.el, item.label, idx === 1, function(err) {
+            if (err) {
+              restore();
+              alert('Export error on ' + item.label + ': ' + (err.message || err));
+              return;
+            }
+            // Hide this section again if doing all tabs (keep layout clean)
+            if (scope === 'all' && !item.wasActive) item.el.style.display = 'none';
+            captureNext();
+          });
+        }
+
+        captureNext();
+      }, 500);
+    }
+
+    // ===== PRINT LOGIC (FIXED — uses hidden iframe for printing) =====
+    function setupPrint() {
+      const printBtn = document.getElementById('print-btn');
+      const printModal = document.getElementById('print-modal');
+      const printCancelBtn = document.getElementById('print-cancel-btn');
+      const printConfirmBtn = document.getElementById('print-confirm-btn');
+      const printModalBackdrop = document.getElementById('print-modal-backdrop');
+      if (!printBtn || !printModal) return;
+
+      printBtn.addEventListener('click', () => {
+        printModal.classList.remove('hidden');
+        printModal.classList.add('flex');
+        lucide.createIcons();
+      });
+
+      function closeModal() {
+        printModal.classList.add('hidden');
+        printModal.classList.remove('flex');
+      }
+      printCancelBtn.addEventListener('click', closeModal);
+      printModalBackdrop.addEventListener('click', closeModal);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+      printConfirmBtn.addEventListener('click', () => {
+        const scope = document.querySelector('input[name="print-scope"]:checked').value;
+        closeModal();
+
+        if (scope === 'all') {
+          document.querySelectorAll('.tab-section').forEach(s => s.classList.add('active'));
+          renderOverviewKPIs(); renderOverviewBudget(); renderSeasonalHeatmap(); renderOverviewCharts();
+          renderMembership(); renderRevenue(); renderEvents(); renderActivity(); renderBoard();
+        }
+
+        // Reveal all tabs if needed for 'all' export
+        if (scope === 'all') {
+          document.querySelectorAll('.tab-section').forEach(s => s.classList.add('active'));
+          renderOverviewKPIs(); renderOverviewBudget(); renderSeasonalHeatmap(); renderOverviewCharts();
+          renderMembership(); renderRevenue(); renderEvents(); renderActivity(); renderBoard();
+        }
+        setTimeout(function() {
+          var fname = 'GDREIA_Dashboard_' + new Date().toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'}).replace(/\//g,'-') + '.pdf';
+          doExportPDF(fname, scope);
+          if (scope === 'all') {
+            setTimeout(function() {
+              document.querySelectorAll('.tab-section').forEach(function(s) { s.classList.remove('active'); });
+              var at = document.getElementById('tab-' + activeTab);
+              if (at) at.classList.add('active');
+            }, 2000);
+          }
+        }, 300);
+      });
+    }
+
+    function openPrintWindow(scope) {
+      const clone = document.documentElement.cloneNode(true);
+      const origCanvases = document.querySelectorAll('canvas');
+      const cloneCanvases = clone.querySelectorAll('canvas');
+      origCanvases.forEach((canvas, i) => {
+        if (cloneCanvases[i]) {
+          try {
+            const dataURL = canvas.toDataURL('image/png');
+            const img = document.createElement('img');
+            img.src = dataURL;
+            img.style.width = '100%';
+            img.style.height = canvas.style.height || 'auto';
+            img.style.display = 'block';
+            img.style.maxHeight = '280px';
+            img.style.objectFit = 'contain';
+            cloneCanvases[i].parentNode.replaceChild(img, cloneCanvases[i]);
+          } catch(e) {}
+        }
+      });
+
+      if (scope === 'current') {
+        clone.querySelectorAll('.tab-section').forEach(s => {
+          if (!s.classList.contains('active')) s.style.display = 'none';
+        });
+      } else {
+        clone.querySelectorAll('.tab-section').forEach(s => { s.style.display = 'block'; });
+      }
+
+      const hideIds = ['print-btn','print-modal','report-btn','report-modal','mobile-menu','mobile-menu-btn','desktop-tabs','mobile-tabs','time-period','custom-range-container'];
+      hideIds.forEach(id => {
+        const el = clone.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      clone.querySelectorAll('.info-btn').forEach(el => el.style.display = 'none');
+      clone.querySelectorAll('.info-tooltip').forEach(el => el.style.display = 'none');
+      clone.querySelectorAll('footer').forEach(el => el.style.display = 'none');
+
+      if (scope === 'all') {
+        const sectionLabels = { 'tab-overview':'OVERVIEW', 'tab-membership':'MEMBERSHIP', 'tab-revenue':'REVENUE', 'tab-events':'EVENTS', 'tab-activity':'ACTIVITY', 'tab-board':'BOARD ATTENDANCE' };
+        Object.entries(sectionLabels).forEach(([id, label]) => {
+          const sec = clone.getElementById(id);
+          if (sec) {
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'font-size:14pt;font-weight:700;color:#2563eb;border-top:2px solid #bfdbfe;border-bottom:1px solid #bfdbfe;padding:6pt 0 4pt 0;margin:16pt 0 10pt 0;page-break-before:always;';
+            hdr.textContent = label;
+            sec.insertBefore(hdr, sec.firstChild);
+          }
+        });
+      }
+
+      const printStyle = document.createElement('style');
+      printStyle.textContent = `
+        @page { size: A4 landscape; margin: 10mm; }
+        body { background: #fff !important; font-size: 10pt; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .chart-card { box-shadow: none !important; border: 1px solid #d4c4b0 !important; break-inside: avoid; margin-bottom: 10pt; padding: 8pt !important; }
+        .kpi-card { box-shadow: none !important; border: 1px solid #d4c4b0 !important; break-inside: avoid; }
+        .grid { display: grid !important; }
+        .pct-green { background: #f0fdf4 !important; color: #16a34a !important; }
+        .pct-yellow { background: #fefce8 !important; color: #a16207 !important; }
+        .pct-red { background: #fef2f2 !important; color: #dc2626 !important; }
+        .heatmap-dot.attended { background: #22c55e !important; }
+        .heatmap-dot.absent { background: #ef4444 !important; }
+        .heatmap-dot.na { background: #e5e7eb !important; }
+        nav, header nav { display: none !important; }
+        th { background: #eff6ff !important; color: #1e3a5f !important; }
+        tr:nth-child(even) td { background: #faf8f5 !important; }
+        * { overflow: visible !important; }
+      `;
+      clone.querySelector('head').appendChild(printStyle);
+
+      const headerDiv = document.createElement('div');
+      headerDiv.style.cssText = 'font-size:14pt;font-weight:700;color:#1e3a5f;border-bottom:2px solid #2563eb;padding-bottom:6pt;margin-bottom:12pt;';
+      headerDiv.textContent = 'Greater Dayton REIA — Executive Dashboard';
+      const footerDiv = document.createElement('div');
+      footerDiv.style.cssText = 'font-size:8pt;color:#9c8370;text-align:center;border-top:1px solid #ebe3d9;padding-top:6pt;margin-top:16pt;';
+      footerDiv.textContent = 'Greater Dayton REIA — Confidential — Printed ' + new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+      const body = clone.querySelector('body');
+      body.insertBefore(headerDiv, body.firstChild);
+      body.appendChild(footerDiv);
+
+      clone.querySelectorAll('script').forEach(s => s.remove());
+
+      var rfname = 'GDREIA_Report_' + new Date().toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'}).replace(/\//g,'-') + '.pdf';
+      doExportPDF(rfname);
+    }
+
+    // ===== REPORT BUILDER =====
+    const REPORT_SECTIONS = [
+      { id:'rpt-overview-kpis', label:'Overview — KPI Snapshot', description:'Total Members, Revenue, Attendance, Retention, Net Growth', defaultPeriod:'current', defaultChecked:true },
+      { id:'rpt-budget', label:'YTD Budget Summary', description:'2026 budget progress bars for Total, Membership, Vendor, and Workshop revenue', defaultPeriod:'2026', defaultChecked:true },
+      { id:'rpt-membership-summary', label:'Membership Summary', description:'Member counts, new vs expired, renewal rates, membership mix', defaultPeriod:'ytd', defaultChecked:true },
+      { id:'rpt-revenue-summary', label:'Revenue Summary', description:'Monthly revenue, breakdown by category, YoY comparison', defaultPeriod:'ytd', defaultChecked:true },
+      { id:'rpt-ytd-revenue-trend', label:'YTD Monthly Revenue Trend', description:'Visual bar chart of monthly revenue for the selected period', defaultPeriod:'2026', defaultChecked:true },
+      { id:'rpt-events-summary', label:'Events Summary', description:'Total attendance, first-time guests, per-event breakdown', defaultPeriod:'current', defaultChecked:true },
+      { id:'rpt-activity-summary', label:'Activity & Digital Summary', description:'PROS users, social media, website metrics', defaultPeriod:'current', defaultChecked:true },
+      { id:'rpt-board', label:'Board Attendance Summary', description:'Chairperson and ED attendance with trend', defaultPeriod:'all', defaultChecked:true },
+      { id:'rpt-seasonal-revenue', label:'Seasonal Patterns — Revenue', description:'All-time heatmap grid showing monthly revenue across years', defaultPeriod:'all', defaultChecked:false },
+      { id:'rpt-seasonal-attendance', label:'Seasonal Patterns — Attendance', description:'All-time heatmap grid showing monthly attendance across years', defaultPeriod:'all', defaultChecked:false },
+      { id:'rpt-seasonal-newmembers', label:'Seasonal Patterns — New Members', description:'All-time heatmap grid showing monthly new members across years', defaultPeriod:'all', defaultChecked:false },
+      { id:'rpt-new-members-trend', label:'New Members — Monthly & Cumulative', description:'Monthly new members added with running total table', defaultPeriod:'ytd', defaultChecked:false },
+      { id:'rpt-expired-trend', label:'Expired / Not Renewed — Monthly & Cumulative', description:'Monthly expirations with running total table', defaultPeriod:'ytd', defaultChecked:false },
+      { id:'rpt-reia-bucks', label:'REIA Bucks Velocity', description:'Outstanding and active liability tracking', defaultPeriod:'ytd', defaultChecked:false }
+    ];
+
+    const PERIOD_OPTIONS = [
+      { value:'current', label:'Current Month' },
+      { value:'last3', label:'Last 3 Months' },
+      { value:'last6', label:'Last 6 Months' },
+      { value:'last12', label:'Last 12 Months' },
+      { value:'ytd', label:'2026 YTD' },
+      { value:'2026', label:'Full 2026 (Budget Year)' },
+      { value:'2025', label:'Full 2025' },
+      { value:'2024', label:'Full 2024' },
+      { value:'all', label:'All Time' }
+    ];
+
+    function getIndicesForPeriod(period) {
+      const n = DATA.months.length;
+      const allIdx = Array.from({length: n}, (_, i) => i);
+      if (period === 'current') return [n - 1];
+      if (period === 'last3') return allIdx.slice(-3);
+      if (period === 'last6') return allIdx.slice(-6);
+      if (period === 'last12') return allIdx.slice(-12);
+      if (period === 'ytd' || period === '2026') return allIdx.filter(i => DATA.months[i].includes('26'));
+      if (period === '2025') return allIdx.filter(i => DATA.months[i].includes('25'));
+      if (period === '2024') return allIdx.filter(i => DATA.months[i].includes('24'));
+      return allIdx;
+    }
+
+    function fmt$(val) { if (val == null) return 'N/A'; return '$' + Number(val).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    function fmtN(val) { if (val == null) return 'N/A'; return Number(val).toLocaleString(); }
+    function fmtP(val) { if (val == null) return 'N/A'; return Number(val).toFixed(1) + '%'; }
+    function lastV(arr, indices) { for (let i = indices.length - 1; i >= 0; i--) { if (arr[indices[i]] != null) return arr[indices[i]]; } return null; }
+    function sumV(arr, indices) { return indices.reduce((s, i) => s + (arr[i] || 0), 0); }
+    function avgV(arr, indices) { const valid = indices.filter(i => arr[i] != null); if (!valid.length) return null; return valid.reduce((s, i) => s + arr[i], 0) / valid.length; }
+
+    function rptSection(title, content) {
+      return `<div style="break-inside:avoid;page-break-inside:avoid;margin-bottom:18pt;">
+        <h3 style="font-size:11pt;font-weight:700;color:#1e3a5f;border-bottom:2px solid #2563eb;padding-bottom:4pt;margin:0 0 10pt 0;">${title}</h3>
+        ${content}</div>`;
+    }
+
+    function rptTable(headers, rows) {
+      const th = headers.map(h => `<th style="background:#eff6ff;color:#1e3a5f;font-weight:700;padding:4pt 6pt;border:1px solid #bfdbfe;text-align:left;font-size:8pt;">${h}</th>`).join('');
+      const tr = rows.map((r, ri) => {
+        const td = r.map(c => `<td style="padding:3pt 6pt;border:1px solid #ebe3d9;font-size:8pt;background:${ri % 2 === 1 ? '#faf8f5' : '#fff'};">${c ?? 'N/A'}</td>`).join('');
+        return `<tr>${td}</tr>`;
+      }).join('');
+      return `<table style="width:100%;border-collapse:collapse;margin-bottom:8pt;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+    }
+
+    function rptKPIGrid(items) {
+      const cards = items.map(({label, value, sub}) => `
+        <div style="background:#fff;border:1px solid #d4c4b0;border-radius:8pt;padding:8pt 10pt;break-inside:avoid;">
+          <p style="font-size:7.5pt;color:#9c8370;font-weight:600;margin:0 0 3pt 0;text-transform:uppercase;letter-spacing:0.05em;">${label}</p>
+          <p style="font-size:16pt;font-weight:700;color:#1f1915;margin:0;">${value ?? 'N/A'}</p>
+          ${sub ? `<p style="font-size:7.5pt;color:#b8a08a;margin:2pt 0 0 0;">${sub}</p>` : ''}
+        </div>`).join('');
+      return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8pt;margin-bottom:8pt;">${cards}</div>`;
+    }
+
+    function buildReportSection(sectionId, indices) {
+      const months = indices.map(i => DATA.months[i]);
+      switch(sectionId) {
+        case 'rpt-overview-kpis': return buildReportKPIs(indices);
+        case 'rpt-budget': return buildReportBudget();
+        case 'rpt-membership-summary': return buildReportMembershipSummary(indices);
+        case 'rpt-revenue-summary': return buildReportRevenueSummary(indices);
+        case 'rpt-ytd-revenue-trend': return buildReportRevenueTrendChart(indices);
+        case 'rpt-events-summary': return buildReportEventsSummary(indices);
+        case 'rpt-activity-summary': return buildReportActivitySummary(indices);
+        case 'rpt-board': return buildReportBoardSummary();
+        case 'rpt-seasonal-revenue': return buildReportSeasonalTable('revenue');
+        case 'rpt-seasonal-attendance': return buildReportSeasonalTable('attendance');
+        case 'rpt-seasonal-newmembers': return buildReportSeasonalTable('newMembers');
+        case 'rpt-new-members-trend': return buildReportNewMembersTrend(indices);
+        case 'rpt-expired-trend': return buildReportExpiredTrend(indices);
+        case 'rpt-reia-bucks': return buildReportREIABucks(indices);
+        default: return '';
+      }
+    }
+
+    function buildReportKPIs(indices) {
+      const items = [
+        { label:'Total Members', value:fmtN(lastV(DATA.members.total, indices)), sub:`Voting: ${fmtN(lastV(DATA.members.voting, indices))}` },
+        { label:'Total Revenue', value:fmt$(sumV(DATA.transactions.revenue, indices)), sub:`${indices.length} month(s)` },
+        { label:'Avg Attendance', value:fmtN(Math.round(avgV(DATA.events.totalAttendance, indices) || 0)), sub:'per event month' },
+        { label:'New Members', value:fmtN(sumV(DATA.members.newMembers, indices)), sub:`Expired: ${fmtN(sumV(DATA.members.expired, indices))}` },
+        { label:'Vendor Members', value:fmtN(lastV(DATA.members.vendor, indices)), sub:'current' },
+        { label:'Annual Renewal Rate', value:fmtP(lastV(DATA.members.annualRenewalRate, indices)), sub:'latest in period' },
+        { label:'First-Time Guests', value:fmtN(sumV(DATA.events.firstTimeGuests, indices)), sub:`${indices.length} month(s)` },
+        { label:'Net Growth', value:fmtN(sumV(DATA.members.netGrowth, indices)), sub:'new minus expired' }
+      ];
+      return rptSection('KPI Snapshot', rptKPIGrid(items));
+    }
+
+    function buildReportBudget() {
+      const yr26 = getIndicesForPeriod('2026');
+      const totalRev = sumV(DATA.transactions.revenue, yr26);
+      const totalBudget = DATA.transactions.budgetTotal * yr26.length;
+      const memRev = sumV(DATA.transactions.membershipRev, yr26);
+      const memBudget = DATA.transactions.budgetMembership * yr26.length;
+      const venRev = sumV(DATA.transactions.vendorRev, yr26);
+      const venBudget = DATA.transactions.budgetVendor * yr26.length;
+      const wksRev = sumV(DATA.transactions.workshopRev, yr26);
+      const wksBudget = DATA.transactions.budgetWorkshop * yr26.length;
+      function bar(actual, budget) {
+        const pct = Math.min(100, budget > 0 ? actual / budget * 100 : 0);
+        const color = pct >= 80 ? '#22c55e' : pct >= 50 ? '#f59e0b' : '#ef4444';
+        return `<div style="background:#ebe3d9;border-radius:4pt;height:8pt;width:100%;overflow:hidden;">
+          <div style="background:${color};height:8pt;width:${pct}%;border-radius:4pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
+        </div><span style="font-size:7pt;color:#9c8370;">${pct.toFixed(1)}% of budget</span>`;
+      }
+      const rows = [
+        ['Total Revenue', fmt$(totalRev), fmt$(totalBudget), bar(totalRev, totalBudget)],
+        ['Membership Revenue', fmt$(memRev), fmt$(memBudget), bar(memRev, memBudget)],
+        ['Vendor Revenue', fmt$(venRev), fmt$(venBudget), bar(venRev, venBudget)],
+        ['Workshop Revenue', fmt$(wksRev), fmt$(wksBudget), bar(wksRev, wksBudget)]
+      ];
+      return rptSection('2026 YTD Budget Summary', rptTable(['Category','Actual','Budget Target','Progress'], rows));
+    }
+
+    function buildReportMembershipSummary(indices) {
+      const rows = indices.map(i => [DATA.months[i], fmtN(DATA.members.total[i]), fmtN(DATA.members.voting[i]), fmtN(DATA.members.vendor[i]), fmtN(DATA.members.newMembers[i]), fmtN(DATA.members.expired[i]), fmtN(DATA.members.netGrowth[i]), fmtP(DATA.members.annualRenewalRate[i])]);
+      return rptSection('Membership Summary', rptTable(['Month','Total','Voting','Vendor','New','Expired','Net Growth','Annual Renewal %'], rows));
+    }
+
+    function buildReportRevenueSummary(indices) {
+      const rows = indices.map(i => [DATA.months[i], fmt$(DATA.transactions.revenue[i]), fmt$(DATA.transactions.membershipRev[i]), fmt$(DATA.transactions.vendorRev[i]), fmt$(DATA.transactions.workshopRev[i]), fmt$(DATA.transactions.doorFees[i]), fmt$(DATA.transactions.credits[i])]);
+      const totals = ['TOTAL', fmt$(sumV(DATA.transactions.revenue, indices)), fmt$(sumV(DATA.transactions.membershipRev, indices)), fmt$(sumV(DATA.transactions.vendorRev, indices)), fmt$(sumV(DATA.transactions.workshopRev, indices)), fmt$(sumV(DATA.transactions.doorFees, indices)), fmt$(sumV(DATA.transactions.credits, indices))];
+      return rptSection('Revenue Summary', rptTable(['Month','Total','Memberships','Vendors','Workshops','Door Fees','Credits'], [...rows, totals]));
+    }
+
+    function buildReportRevenueTrendChart(indices) {
+      const labels = indices.map(i => DATA.months[i]);
+      const values = indices.map(i => DATA.transactions.revenue[i] || 0);
+      const maxVal = Math.max(...values) || 1;
+      const bars = values.map((val, n) => {
+        const pct = (val / maxVal * 100).toFixed(1);
+        return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;">
+          <span style="font-size:6.5pt;color:#1f1915;margin-bottom:2pt;font-weight:600;">${fmt$(val)}</span>
+          <div style="background:#2563eb;width:80%;border-radius:3pt 3pt 0 0;height:${pct}pt;min-height:2pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
+          <span style="font-size:6pt;color:#9c8370;margin-top:2pt;transform:rotate(-45deg);display:block;white-space:nowrap;">${labels[n]}</span>
+        </div>`;
+      }).join('');
+      const chart = `<div style="display:flex;align-items:flex-end;gap:2pt;height:120pt;padding:8pt 0 24pt 0;border-bottom:1px solid #ebe3d9;">${bars}</div>`;
+      return rptSection('YTD Monthly Revenue Trend', chart);
+    }
+
+    function buildReportEventsSummary(indices) {
+      const rows = indices.map(i => [DATA.months[i], fmtN(DATA.events.totalAttendance[i]), fmtN(DATA.events.firstTimeGuests[i]), fmtN(DATA.events.totalPreregistered[i]), DATA.events.avgVisitsPerVisitor[i] != null ? Number(DATA.events.avgVisitsPerVisitor[i]).toFixed(1) : 'N/A']);
+      const perEvt = Object.entries(DATA.events.perEvent || {}).map(([name, arr]) => {
+        const vals = indices.map(i => arr[i] != null ? fmtN(arr[i]) : '—');
+        return [name, ...vals];
+      });
+      const evtTable = perEvt.length > 0 ? rptTable(['Event', ...indices.map(i => DATA.months[i])], perEvt) : '';
+      return rptSection('Events Summary',
+        rptTable(['Month','Total Attendance','First-Time Guests','Preregistered','Avg Visits/Visitor'], rows) +
+        (evtTable ? `<p style="font-size:8pt;font-weight:600;color:#1e3a5f;margin:8pt 0 4pt 0;">Per-Event Attendance</p>${evtTable}` : '')
+      );
+    }
+
+    function buildReportActivitySummary(indices) {
+      const items = [
+        { label:'PROS Users', value:fmtN(lastV(DATA.users.totalProsUsers, indices)) },
+        { label:'New PROS (period)', value:fmtN(sumV(DATA.users.newProsUsers, indices)) },
+        { label:'FB Group Total', value:fmtN(lastV(DATA.users.fbGroupTotal, indices)) },
+        { label:'FB New Members', value:fmtN(sumV(DATA.users.fbNewMembers, indices)) },
+        { label:'Meetup Members', value:fmtN(lastV(DATA.users.meetupMembers, indices)) },
+        { label:'LinkedIn Followers', value:fmtN(lastV(DATA.users.linkedinFollowers, indices)) },
+        { label:'Website Views', value:fmtN(sumV(DATA.users.webViews, indices)) },
+        { label:'Bounce Rate', value:fmtP(lastV(DATA.users.bounceRate, indices)) }
+      ];
+      return rptSection('Activity & Digital Summary', rptKPIGrid(items));
+    }
+
+    function buildReportBoardSummary() {
+      const rows = [];
+      Object.entries(BOARD.chairpersons).forEach(([name, d]) => {
+        const pct = d.pct != null ? fmtP(d.pct) : 'New';
+        const color = d.pct >= 80 ? '#16a34a' : d.pct >= 50 ? '#a16207' : d.pct != null ? '#dc2626' : '#6b7280';
+        rows.push([name, d.termEnd || '—', `<span style="color:${color};font-weight:600;">${pct}</span>`]);
+      });
+      Object.entries(BOARD.execDirector).forEach(([name, d]) => {
+        rows.push([name + ' (ED)', '—', `<span style="font-weight:600;">${d.pct != null ? fmtP(d.pct) : 'N/A'}</span>`]);
+      });
+      return rptSection('Board Attendance Summary', rptTable(['Name','Term End','Overall Attendance %'], rows));
+    }
+
+    function buildReportSeasonalTable(metric) {
+      const metricMap = {
+        revenue: { arr: DATA.transactions.revenue, label:'Revenue', fmtFn: fmt$ },
+        attendance: { arr: DATA.events.totalAttendance, label:'Attendance', fmtFn: fmtN },
+        newMembers: { arr: DATA.members.newMembers, label:'New Members', fmtFn: fmtN }
+      };
+      const { arr, label, fmtFn } = metricMap[metric];
+      const years = [2024, 2025, 2026];
+      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const allVals = arr.filter(v => v != null && v > 0);
+      const maxVal = allVals.length ? Math.max(...allVals) : 1;
+      const rows = years.map(yr => {
+        const cells = monthNames.map((mon, mi) => {
+          const label2 = `${mon} ${String(yr).slice(2)}`;
+          const idx = DATA.months.indexOf(label2);
+          if (idx === -1 || arr[idx] == null) return '<td style="background:#f3f4f6;padding:3pt 4pt;border:1px solid #ebe3d9;font-size:7.5pt;text-align:center;color:#d1d5db;">—</td>';
+          const val = arr[idx];
+          const intensity = Math.round((val / maxVal) * 255);
+          const r = Math.max(0, 255 - Math.round(intensity * 0.6));
+          const g = Math.max(0, 255 - Math.round(intensity * 0.3));
+          const b = Math.max(0, 255 - Math.round(intensity * 0.8));
+          return `<td style="background:rgb(${r},${g},${b});padding:3pt 4pt;border:1px solid #ebe3d9;font-size:7.5pt;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;">${fmtFn(val)}</td>`;
+        });
+        return `<tr><td style="font-weight:700;font-size:8pt;padding:3pt 6pt;border:1px solid #ebe3d9;background:#eff6ff;color:#1e3a5f;">${yr}</td>${cells.join('')}</tr>`;
+      });
+      const headers = `<tr><th style="background:#eff6ff;color:#1e3a5f;font-size:8pt;padding:4pt 6pt;border:1px solid #bfdbfe;">Year</th>${monthNames.map(m => `<th style="background:#eff6ff;color:#1e3a5f;font-size:7.5pt;padding:3pt 4pt;border:1px solid #bfdbfe;">${m}</th>`).join('')}</tr>`;
+      return rptSection(`Seasonal Patterns — ${label}`, `<table style="width:100%;border-collapse:collapse;"><thead>${headers}</thead><tbody>${rows.join('')}</tbody></table>`);
+    }
+
+    function buildReportNewMembersTrend(indices) {
+      let cum = 0;
+      const rows = indices.map(i => {
+        const val = DATA.members.newMembers[i] || 0;
+        cum += val;
+        return [DATA.months[i], fmtN(val), fmtN(cum)];
+      });
+      return rptSection('New Members — Monthly & Cumulative', rptTable(['Month','New Members','Cumulative'], rows));
+    }
+
+    function buildReportExpiredTrend(indices) {
+      let cum = 0;
+      const rows = indices.map(i => {
+        const val = DATA.members.expired[i] || 0;
+        cum += val;
+        return [DATA.months[i], fmtN(val), fmtN(cum)];
+      });
+      return rptSection('Expired / Not Renewed — Monthly & Cumulative', rptTable(['Month','Expired','Cumulative'], rows));
+    }
+
+    function buildReportREIABucks(indices) {
+      const rows = indices.map(i => [
+        DATA.months[i],
+        fmtN(DATA.transactions.reiaBucksOutstanding[i]),
+        fmtN(DATA.transactions.reiaBucksActiveLiability[i]),
+        fmt$(DATA.transactions.credits[i])
+      ]);
+      return rptSection('REIA Bucks Velocity', rptTable(['Month','Prev Month Active Liability','Current Active Liability','Redeemed'], rows));
+    }
+
+    function renderReportSectionsList() {
+      const container = document.getElementById('report-sections-list');
+      if (!container) return;
+      container.innerHTML = REPORT_SECTIONS.map(sec => {
+        const periodOpts = PERIOD_OPTIONS.map(p =>
+          `<option value="${p.value}" ${sec.defaultPeriod === p.value ? 'selected' : ''}>${p.label}</option>`
+        ).join('');
+        return `
+          <div class="bg-white rounded-2xl border border-warm-200 p-4 flex gap-4 items-start" data-section-id="${sec.id}">
+            <input type="checkbox" id="chk-${sec.id}" ${sec.defaultChecked ? 'checked' : ''}
+              class="mt-1 w-4 h-4 rounded accent-accent-600 flex-shrink-0 cursor-pointer">
+            <div class="flex-1 min-w-0">
+              <label for="chk-${sec.id}" class="text-sm font-semibold text-warm-900 cursor-pointer">${sec.label}</label>
+              <p class="text-xs text-warm-500 mt-0.5">${sec.description}</p>
+            </div>
+            <div class="flex-shrink-0">
+              <label class="text-xs text-warm-500 block mb-1 text-right">Time Period</label>
+              <select id="period-${sec.id}" class="text-xs border border-warm-200 rounded-lg px-2 py-1.5 text-warm-700 focus:outline-none focus:ring-2 focus:ring-accent-300 bg-warm-50 cursor-pointer">
+                ${periodOpts}
+              </select>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function buildAndPrintReport() {
+      const title = document.getElementById('report-title-input').value || 'GDREIA Executive Report';
+      const printDate = new Date().toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
+      let bodyHTML = '';
+      REPORT_SECTIONS.forEach(sec => {
+        const chk = document.getElementById('chk-' + sec.id);
+        if (!chk || !chk.checked) return;
+        const period = document.getElementById('period-' + sec.id).value;
+        const indices = getIndicesForPeriod(period);
+        const periodLabel = PERIOD_OPTIONS.find(p => p.value === period)?.label || period;
+        let html = buildReportSection(sec.id, indices);
+        html = html.replace('</h3>', ` <span style="font-size:8pt;font-weight:400;color:#9c8370;">(${periodLabel})</span></h3>`);
+        bodyHTML += html;
+      });
+
+      const fullHTML = `<!DOCTYPE html><html lang="en"><head>
+        <meta charset="UTF-8"/>
+        <title>${title}</title>
+        <style>
+          @page { size: A4 landscape; margin: 12mm 10mm; }
+          body { font-family: 'Arial', sans-serif; font-size: 10pt; color: #1f1915; background: #fff; margin: 0; padding: 0; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+          .report-header { border-bottom: 2px solid #2563eb; padding-bottom: 8pt; margin-bottom: 16pt; display: flex; justify-content: space-between; align-items: flex-end; }
+          .report-footer { border-top: 1px solid #ebe3d9; padding-top: 6pt; margin-top: 16pt; text-align: center; font-size: 8pt; color: #9c8370; }
+          @media screen { body { padding: 20px; max-width: 1000px; margin: 0 auto; } }
+        </style>
+      </head><body>
+        <div class="report-header">
+          <div>
+            <div style="font-size:16pt;font-weight:700;color:#1e3a5f;">${title}</div>
+            <div style="font-size:9pt;color:#9c8370;margin-top:3pt;">Greater Dayton Real Estate Investors Association</div>
+          </div>
+          <div style="text-align:right;font-size:8.5pt;color:#9c8370;">
+            <div>Generated: ${printDate}</div>
+            <div style="margin-top:2pt;color:#2563eb;font-weight:600;">CONFIDENTIAL</div>
+          </div>
+        </div>
+        ${bodyHTML}
+        <div class="report-footer">Greater Dayton REIA — Confidential — ${printDate}</div>
+      </body></html>`;
+
+      doExportPDF(rfname);
+    }
+
+    function setupReportBuilder() {
+      const reportBtn = document.getElementById('report-btn');
+      const reportModal = document.getElementById('report-modal');
+      const reportCancelBtn = document.getElementById('report-cancel-btn');
+      const reportGenerateBtn = document.getElementById('report-generate-btn');
+      if (!reportBtn || !reportModal) return;
+
+      reportBtn.addEventListener('click', () => {
+        reportModal.classList.remove('hidden');
+        reportModal.style.display = 'flex';
+        reportModal.style.flexDirection = 'column';
+        renderReportSectionsList();
+        lucide.createIcons();
+      });
+
+      function closeReportModal() {
+        reportModal.classList.add('hidden');
+        reportModal.style.display = 'none';
+      }
+      reportCancelBtn.addEventListener('click', closeReportModal);
+      reportGenerateBtn.addEventListener('click', () => {
+        closeReportModal();
+        setTimeout(buildAndPrintReport, 150);
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !reportModal.classList.contains('hidden')) closeReportModal(); });
+    }
+
+    // ===== INIT =====
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { setupPrint(); setupReportBuilder(); });
+    } else {
+      setupPrint();
+      setupReportBuilder();
+    }
+
+    loadPrefs();
+  </script>
+</body>
+</html>
